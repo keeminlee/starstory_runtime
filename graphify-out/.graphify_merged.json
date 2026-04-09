@@ -1,0 +1,1566 @@
+{
+  "nodes": [
+    {
+      "id": "bot_ts",
+      "label": "bot.ts (main entry)",
+      "type": "entry",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/bot.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "discord_client",
+      "label": "Discord.js Client",
+      "type": "external",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/bot.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "cmd_index",
+      "label": "commands/index (registerHandlers)",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/commands/index.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "cmd_meepo",
+      "label": "/meepo command",
+      "type": "command",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/commands/meepo.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "cmd_starstory",
+      "label": "/starstory command",
+      "type": "command",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/commands/starstory.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "cmd_session",
+      "label": "/session command",
+      "type": "command",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/commands/session.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "cmd_meeps",
+      "label": "/meeps command",
+      "type": "command",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/commands/meeps.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "cmd_missions",
+      "label": "/missions command",
+      "type": "command",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/commands/missions.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "cmd_goldmem",
+      "label": "/goldmem command",
+      "type": "command",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/commands/goldmem.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "cmd_lab",
+      "label": "/lab command",
+      "type": "command",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/commands/lab.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "meepo_state",
+      "label": "meepo/state (wake/sleep/transform)",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/meepo/state.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "meepo_instance",
+      "label": "MeepoInstance",
+      "type": "type",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/meepo/state.ts",
+      "source_location": "L15"
+    },
+    {
+      "id": "persona_state",
+      "label": "meepo/personaState",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/meepo/personaState.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "auto_sleep",
+      "label": "autoSleep checker",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/meepo/autoSleep.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "wake_phrase",
+      "label": "wakePhrase detection",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/meepo/wakePhrase.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "triggers",
+      "label": "meepo/triggers",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/meepo/triggers.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "persona_index",
+      "label": "personas/index",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/personas/index.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "persona_meta_meepo",
+      "label": "Meta-Meepo persona",
+      "type": "persona",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/personas/metaMeepo.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "persona_diegetic_meepo",
+      "label": "Diegetic Meepo persona",
+      "type": "persona",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/personas/meepo.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "persona_xoblob",
+      "label": "Xoblob persona",
+      "type": "persona",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/personas/xoblob.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "persona_rei",
+      "label": "Rei persona",
+      "type": "persona",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/personas/rei.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "persona_type",
+      "label": "Persona (type)",
+      "type": "type",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/personas/index.ts",
+      "source_location": "L20"
+    },
+    {
+      "id": "llm_client",
+      "label": "llm/client (chat fn)",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/llm/client.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "llm_anthropic",
+      "label": "llm/anthropic",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/llm/anthropic.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "llm_google",
+      "label": "llm/google",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/llm/google.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "prompt_bundle",
+      "label": "buildMeepoPromptBundle",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/llm/buildMeepoPromptBundle.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "prompt_policy",
+      "label": "promptPolicy",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/llm/promptPolicy.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "openai_api",
+      "label": "OpenAI API",
+      "type": "external",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/llm/client.ts",
+      "source_location": "L22"
+    },
+    {
+      "id": "anthropic_api",
+      "label": "Anthropic API",
+      "type": "external",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/llm/anthropic.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "google_api",
+      "label": "Google AI API",
+      "type": "external",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/llm/google.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "sessions",
+      "label": "sessions/sessions",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/sessions/sessions.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "session_type",
+      "label": "Session (type)",
+      "type": "type",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/sessions/sessions.ts",
+      "source_location": "L23"
+    },
+    {
+      "id": "session_runtime",
+      "label": "sessionRuntime",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/sessions/sessionRuntime.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "session_recovery",
+      "label": "sessionRecovery",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/sessions/sessionRecovery.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "recap_engine",
+      "label": "recapEngine",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/sessions/recapEngine.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "recap_service",
+      "label": "recapService",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/sessions/recapService.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "meecap",
+      "label": "meecap (session recaps)",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/sessions/meecap.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "megameecap_locator",
+      "label": "megameecapArtifactLocator",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/sessions/megameecapArtifactLocator.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "transcript_export",
+      "label": "transcriptExport",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/sessions/transcriptExport.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "ledger",
+      "label": "ledger (append-only event log)",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/ledger/ledger.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "ledger_entry",
+      "label": "LedgerEntry (type)",
+      "type": "type",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/ledger/ledger.ts",
+      "source_location": "L36"
+    },
+    {
+      "id": "meepo_convo",
+      "label": "meepoConvo",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/ledger/meepoConvo.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "meepo_context_worker",
+      "label": "meepoContextWorker",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/ledger/meepoContextWorker.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "meepo_context_repo",
+      "label": "meepoContextRepo",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/ledger/meepoContextRepo.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "transcripts",
+      "label": "transcripts",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/ledger/transcripts.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "event_search",
+      "label": "eventSearch",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/ledger/eventSearch.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "gptcap_provider",
+      "label": "gptcapProvider",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/ledger/gptcapProvider.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "meepo_interactions",
+      "label": "meepoInteractions",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/ledger/meepoInteractions.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "scaffold_builder",
+      "label": "scaffoldBuilder",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/ledger/scaffoldBuilder.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "scaffold_signals",
+      "label": "scaffoldSignals",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/ledger/scaffoldSignals.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "scaffold_label",
+      "label": "scaffoldLabel (LLM labeling)",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/ledger/scaffoldLabel.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "scaffold_excerpt",
+      "label": "scaffoldExcerpt",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/ledger/scaffoldExcerpt.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "scaffold_speaker",
+      "label": "scaffoldSpeaker",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/ledger/scaffoldSpeaker.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "recall_convo_tail",
+      "label": "buildConvoTailContext",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/recall/buildConvoTailContext.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "recall_memory",
+      "label": "buildMemoryContext",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/recall/buildMemoryContext.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "recall_beats",
+      "label": "findRelevantBeats",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/recall/findRelevantBeats.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "recall_snapshot",
+      "label": "loadMeepoContextSnapshot",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/recall/loadMeepoContextSnapshot.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "recall_safety",
+      "label": "recallSafety",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/recall/recallSafety.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "voice_state",
+      "label": "voice/state",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/voice/state.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "voice_speaker",
+      "label": "voice/speaker (speakInGuild)",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/voice/speaker.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "voice_receiver",
+      "label": "voice/receiver",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/voice/receiver.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "voice_connection",
+      "label": "voice/connection",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/voice/connection.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "tts_provider",
+      "label": "voice/tts/provider",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/voice/tts/provider.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "audio_fx",
+      "label": "voice/audioFx",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/voice/audioFx.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "playback_controller",
+      "label": "voicePlaybackController",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/voice/voicePlaybackController.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "wakeword",
+      "label": "voice/wakeword",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/voice/wakeword.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "causal_extract",
+      "label": "extractCausalLinksKernel",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/causal/extractCausalLinksKernel.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "causal_intent",
+      "label": "detectIntent",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/causal/detectIntent.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "causal_consequence",
+      "label": "detectConsequence",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/causal/detectConsequence.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "causal_roll",
+      "label": "detectRoll",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/causal/detectRoll.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "causal_cycles",
+      "label": "runCausalCycles",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/causal/runCausalCycles.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "causal_hierarchy",
+      "label": "runHierarchyRounds",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/causal/runHierarchyRounds.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "intent_graph",
+      "label": "extractIntentGraph",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/causal/extractIntentGraph.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "causal_anneal",
+      "label": "annealLinks",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/causal/annealLinks.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "silver_segment",
+      "label": "segmentTranscript",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/silver/seq/segmentTranscript.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "silver_classify",
+      "label": "classifyLineKind",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/silver/seq/classifyLineKind.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "silver_eligibility",
+      "label": "getSilverEligibilityMasks",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/silver/seq/getSilverEligibilityMasks.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "gold_repo",
+      "label": "goldMemoryRepo",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/gold/goldMemoryRepo.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "gold_csv",
+      "label": "gold/csvIO",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/gold/csvIO.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "meepo_mind_writer",
+      "label": "meepoMindWriter",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/meepoMind/meepoMindWriter.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "meepo_mind_repo",
+      "label": "meepoMindMemoryRepo",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/meepoMind/meepoMindMemoryRepo.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "registry_loader",
+      "label": "loadRegistry",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/registry/loadRegistry.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "registry_extract",
+      "label": "extractRegistryMatches",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/registry/extractRegistryMatches.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "guild_config",
+      "label": "campaign/guildConfig",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/campaign/guildConfig.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "campaign_scope",
+      "label": "campaign/campaignScopeSlug",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/campaign/campaignScopeSlug.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "showtime_campaigns",
+      "label": "showtimeCampaigns",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/campaign/showtimeCampaigns.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "config_env",
+      "label": "config/env (cfg)",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/config/env.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "provider_selection",
+      "label": "config/providerSelection",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/config/providerSelection.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "db_ts",
+      "label": "db.ts (getDbForCampaign)",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/db.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "db_schema",
+      "label": "db/schema.sql",
+      "type": "schema",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/db/schema.sql",
+      "source_location": "L1"
+    },
+    {
+      "id": "sqlite",
+      "label": "SQLite (better-sqlite3)",
+      "type": "external",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/db.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "overlay_server",
+      "label": "overlay/server (Express + WS)",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/overlay/server.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "latch",
+      "label": "latch/latch",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/latch/latch.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "observability",
+      "label": "observability/context",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/observability/context.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "meepo_error",
+      "label": "MeepoError",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/errors/meepoError.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "dev_access",
+      "label": "security/devAccess",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/security/devAccess.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "megameecap_tool",
+      "label": "megameecap/orchestrate",
+      "type": "tool",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/tools/megameecap/orchestrate.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "compile_scaffold",
+      "label": "compile-scaffold (CLI)",
+      "type": "tool",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/tools/compile-scaffold.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "compile_transcripts",
+      "label": "compile-transcripts (CLI)",
+      "type": "tool",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/tools/compile-transcripts.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "run_causal_cli",
+      "label": "run-causal-cycles (CLI)",
+      "type": "tool",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/tools/run-causal-cycles.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "doctor_tool",
+      "label": "doctor (health check)",
+      "type": "tool",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/tools/doctor.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "meeps_engine",
+      "label": "meeps/engine",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/meeps/engine.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "prime_adapter",
+      "label": "prime/primeAdapter",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/prime/primeAdapter.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "prime_router",
+      "label": "prime/primeRouter",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/prime/primeRouter.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "heartbeat",
+      "label": "runtime/heartbeatWriter",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/runtime/heartbeatWriter.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "text_reply_policy",
+      "label": "runtime/textReplyPolicy",
+      "type": "module",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/runtime/textReplyPolicy.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "bronze_lane",
+      "label": "Bronze Lane (raw ledger)",
+      "type": "concept",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/ledger/ledger.ts",
+      "source_location": "L10"
+    },
+    {
+      "id": "silver_lane",
+      "label": "Silver Lane (transcript processing)",
+      "type": "concept",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/silver/seq/segmentTranscript.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "gold_lane",
+      "label": "Gold Lane (curated memories)",
+      "type": "concept",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/gold/goldMemoryRepo.ts",
+      "source_location": "L1"
+    },
+    {
+      "id": "narrative_authority",
+      "label": "Narrative Authority Model",
+      "type": "concept",
+      "file_type": "code",
+      "source_file": "meepo-bot/src/ledger/ledger.ts",
+      "source_location": "L14"
+    }
+  ],
+  "edges": [
+    {
+      "source": "bot_ts",
+      "target": "discord_client",
+      "relation": "creates",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "bot_ts",
+      "target": "cmd_index",
+      "relation": "registers",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "bot_ts",
+      "target": "meepo_state",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "bot_ts",
+      "target": "persona_state",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "bot_ts",
+      "target": "sessions",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "bot_ts",
+      "target": "session_recovery",
+      "relation": "calls",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "bot_ts",
+      "target": "ledger",
+      "relation": "writes_to",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "bot_ts",
+      "target": "meepo_convo",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "bot_ts",
+      "target": "recall_convo_tail",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "bot_ts",
+      "target": "recall_snapshot",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "bot_ts",
+      "target": "recall_beats",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "bot_ts",
+      "target": "recall_memory",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "bot_ts",
+      "target": "recall_safety",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "bot_ts",
+      "target": "wake_phrase",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "bot_ts",
+      "target": "latch",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "bot_ts",
+      "target": "voice_state",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "bot_ts",
+      "target": "voice_speaker",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "bot_ts",
+      "target": "tts_provider",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "bot_ts",
+      "target": "playback_controller",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "bot_ts",
+      "target": "audio_fx",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "bot_ts",
+      "target": "llm_client",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "bot_ts",
+      "target": "prompt_bundle",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "bot_ts",
+      "target": "overlay_server",
+      "relation": "starts",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "bot_ts",
+      "target": "config_env",
+      "relation": "reads",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "bot_ts",
+      "target": "observability",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "bot_ts",
+      "target": "meepo_error",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "bot_ts",
+      "target": "dev_access",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "bot_ts",
+      "target": "text_reply_policy",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "bot_ts",
+      "target": "heartbeat",
+      "relation": "starts",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "bot_ts",
+      "target": "registry_loader",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "bot_ts",
+      "target": "registry_extract",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "bot_ts",
+      "target": "meepo_context_worker",
+      "relation": "starts",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "bot_ts",
+      "target": "auto_sleep",
+      "relation": "starts",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "bot_ts",
+      "target": "meepo_interactions",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "bot_ts",
+      "target": "guild_config",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "cmd_index",
+      "target": "cmd_meepo",
+      "relation": "registers",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "cmd_index",
+      "target": "cmd_starstory",
+      "relation": "registers",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "cmd_index",
+      "target": "cmd_session",
+      "relation": "registers",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "cmd_index",
+      "target": "cmd_meeps",
+      "relation": "registers",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "cmd_index",
+      "target": "cmd_missions",
+      "relation": "registers",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "cmd_index",
+      "target": "cmd_goldmem",
+      "relation": "registers",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "cmd_index",
+      "target": "cmd_lab",
+      "relation": "registers",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "llm_client",
+      "target": "openai_api",
+      "relation": "calls",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "llm_client",
+      "target": "llm_anthropic",
+      "relation": "delegates_to",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "llm_client",
+      "target": "llm_google",
+      "relation": "delegates_to",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "llm_client",
+      "target": "provider_selection",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "llm_anthropic",
+      "target": "anthropic_api",
+      "relation": "calls",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "llm_google",
+      "target": "google_api",
+      "relation": "calls",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "persona_index",
+      "target": "persona_meta_meepo",
+      "relation": "contains",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "persona_index",
+      "target": "persona_diegetic_meepo",
+      "relation": "contains",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "persona_index",
+      "target": "persona_xoblob",
+      "relation": "contains",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "persona_index",
+      "target": "persona_rei",
+      "relation": "contains",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "persona_state",
+      "target": "persona_index",
+      "relation": "selects_from",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "prompt_bundle",
+      "target": "persona_index",
+      "relation": "reads",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "prompt_bundle",
+      "target": "recall_memory",
+      "relation": "includes",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "prompt_bundle",
+      "target": "recall_convo_tail",
+      "relation": "includes",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "sessions",
+      "target": "db_ts",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "sessions",
+      "target": "guild_config",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "session_runtime",
+      "target": "sessions",
+      "relation": "extends",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "session_recovery",
+      "target": "sessions",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "recap_engine",
+      "target": "llm_client",
+      "relation": "calls",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "recap_engine",
+      "target": "sessions",
+      "relation": "reads",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "recap_engine",
+      "target": "transcripts",
+      "relation": "reads",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "recap_engine",
+      "target": "megameecap_tool",
+      "relation": "orchestrates",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "recap_engine",
+      "target": "silver_segment",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "recap_engine",
+      "target": "megameecap_locator",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "ledger",
+      "target": "db_ts",
+      "relation": "writes_to",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "ledger",
+      "target": "meepo_context_worker",
+      "relation": "triggers",
+      "confidence": "INFERRED"
+    },
+    {
+      "source": "meepo_context_worker",
+      "target": "meepo_context_repo",
+      "relation": "reads",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "transcripts",
+      "target": "ledger",
+      "relation": "reads_from",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "scaffold_builder",
+      "target": "scaffold_signals",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "scaffold_builder",
+      "target": "scaffold_speaker",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "scaffold_label",
+      "target": "llm_client",
+      "relation": "calls",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "scaffold_builder",
+      "target": "transcripts",
+      "relation": "reads",
+      "confidence": "INFERRED"
+    },
+    {
+      "source": "compile_scaffold",
+      "target": "scaffold_builder",
+      "relation": "invokes",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "recall_beats",
+      "target": "event_search",
+      "relation": "queries",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "recall_memory",
+      "target": "gold_repo",
+      "relation": "reads",
+      "confidence": "INFERRED"
+    },
+    {
+      "source": "recall_memory",
+      "target": "meepo_mind_repo",
+      "relation": "reads",
+      "confidence": "INFERRED"
+    },
+    {
+      "source": "recall_snapshot",
+      "target": "meepo_context_repo",
+      "relation": "reads",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "recall_convo_tail",
+      "target": "meepo_convo",
+      "relation": "reads",
+      "confidence": "INFERRED"
+    },
+    {
+      "source": "voice_connection",
+      "target": "discord_client",
+      "relation": "connects_through",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "voice_speaker",
+      "target": "tts_provider",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "voice_speaker",
+      "target": "audio_fx",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "voice_speaker",
+      "target": "playback_controller",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "voice_receiver",
+      "target": "ledger",
+      "relation": "writes_to",
+      "confidence": "INFERRED"
+    },
+    {
+      "source": "causal_extract",
+      "target": "causal_intent",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "causal_extract",
+      "target": "causal_consequence",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "causal_extract",
+      "target": "causal_roll",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "causal_cycles",
+      "target": "causal_extract",
+      "relation": "orchestrates",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "causal_cycles",
+      "target": "causal_anneal",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "causal_hierarchy",
+      "target": "causal_cycles",
+      "relation": "builds_on",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "intent_graph",
+      "target": "causal_intent",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "run_causal_cli",
+      "target": "causal_cycles",
+      "relation": "invokes",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "silver_segment",
+      "target": "silver_classify",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "silver_segment",
+      "target": "silver_eligibility",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "silver_segment",
+      "target": "transcripts",
+      "relation": "reads",
+      "confidence": "INFERRED"
+    },
+    {
+      "source": "bronze_lane",
+      "target": "ledger",
+      "relation": "implemented_by",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "silver_lane",
+      "target": "silver_segment",
+      "relation": "implemented_by",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "silver_lane",
+      "target": "scaffold_builder",
+      "relation": "implemented_by",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "gold_lane",
+      "target": "gold_repo",
+      "relation": "implemented_by",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "gold_lane",
+      "target": "meepo_mind_writer",
+      "relation": "implemented_by",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "bronze_lane",
+      "target": "silver_lane",
+      "relation": "feeds",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "silver_lane",
+      "target": "gold_lane",
+      "relation": "feeds",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "narrative_authority",
+      "target": "ledger_entry",
+      "relation": "encoded_in",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "db_ts",
+      "target": "sqlite",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "db_ts",
+      "target": "db_schema",
+      "relation": "applies",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "db_ts",
+      "target": "campaign_scope",
+      "relation": "scoped_by",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "overlay_server",
+      "target": "registry_loader",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "overlay_server",
+      "target": "guild_config",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "meepo_mind_writer",
+      "target": "meepo_mind_repo",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "meepo_mind_repo",
+      "target": "db_ts",
+      "relation": "uses",
+      "confidence": "INFERRED"
+    },
+    {
+      "source": "prime_router",
+      "target": "prime_adapter",
+      "relation": "uses",
+      "confidence": "EXTRACTED"
+    },
+    {
+      "source": "prime_adapter",
+      "target": "llm_client",
+      "relation": "uses",
+      "confidence": "INFERRED"
+    }
+  ],
+  "input_tokens": 0,
+  "output_tokens": 0
+}
