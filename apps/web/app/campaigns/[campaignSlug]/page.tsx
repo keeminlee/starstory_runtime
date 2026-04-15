@@ -1,10 +1,12 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ArchiveShell } from "@/components/layout/archive-shell";
 import { CampaignPage } from "@/components/campaign/campaign-page";
 import { EmptyState } from "@/components/shared/empty-state";
 import { WebApiError } from "@/lib/api/http";
 import { getCampaignSessionsApi } from "@/lib/api/campaigns";
 import { getCampaignRegistryApi, getCampaignSeenDiscordUsersApi } from "@/lib/api/registry";
+import { getAuthSession } from "@/lib/server/getAuthSession";
+import { getCampaignBySlug } from "@/lib/server/unifiedCampaigns";
 import type { RegistrySnapshotDto, SeenDiscordUserOption } from "@/lib/registry/types";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +19,19 @@ type PageProps = {
 export default async function UnifiedCampaignPage({ params, searchParams }: PageProps) {
   const { campaignSlug } = await params;
   const query = await searchParams;
+
+  // Starstory campaigns (created via /campaigns/new) live in a parallel DB —
+  // redirect to the workspace surface before the legacy resolver runs.
+  const session = await getAuthSession();
+  const userId = session?.user?.id ?? null;
+  if (userId) {
+    const unified = await getCampaignBySlug(campaignSlug, userId, {
+      searchParams: query,
+    });
+    if (unified?.source === "starstory") {
+      redirect(`/campaigns/${encodeURIComponent(campaignSlug)}/workspace`);
+    }
+  }
 
   const viewParam = (() => {
     const raw = query.view;

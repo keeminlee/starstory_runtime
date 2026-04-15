@@ -1,6 +1,16 @@
-// Sessions CRUD API — Forge sub-step 5.1
-// GET  — list sessions for the campaign (member-only), most-recent-first
-// POST — create session + planning doc atomically (DM-only)
+// Sessions CRUD API — Forge sub-step 5.1, dual-dispatch for backwards compat.
+//
+// GET behavior:
+//   - If the slug exists in the Starstory `campaigns` table (caller is a
+//     member), return `{ sessions: [...] }` in Forge shape (new v1a behavior).
+//   - Otherwise, delegate to the legacy `getWebCampaignDetail` and return
+//     `{ campaign: CampaignSummary }` — this is what the legacy unified
+//     `/campaigns/[slug]/page.tsx` consumer expects. Without this fallback,
+//     every pre-existing Discord-guild-backed campaign 404s after step 5.1's
+//     replacement of this endpoint.
+//
+// POST behavior: Starstory-only. Legacy sessions are created by the Discord
+// bot, not the web UI.
 //
 // No new migration — uses existing sessions + documents tables (step 2).
 
@@ -15,6 +25,7 @@ import {
   planningDocFilename,
   planningDocPath,
 } from "@/lib/forge/planning-template";
+import { getWebCampaignDetail } from "@/lib/server/campaignReaders";
 import type { Session } from "@/lib/types/campaign";
 
 type RouteContext = {
@@ -50,6 +61,17 @@ function getCampaignBySlug(slug: string): { id: string; slug: string } | null {
 
 // ── GET ─────────────────────────────────────────────────────────────────────
 
+function searchParamsToRecord(
+  search: URLSearchParams,
+): Record<string, string | string[] | undefined> {
+  const out: Record<string, string | string[] | undefined> = {};
+  for (const key of new Set(search.keys())) {
+    const values = search.getAll(key);
+    out[key] = values.length === 1 ? values[0] : values;
+  }
+  return out;
+}
+
 export async function GET(
   request: NextRequest,
   context: RouteContext,
@@ -59,22 +81,34 @@ export async function GET(
 
   const { campaignSlug } = await context.params;
   const campaign = getCampaignBySlug(campaignSlug);
-  if (!campaign) return notFound("Campaign not found");
 
-  const role = await getRole(authSession.user.id, campaign.id);
-  if (!role) return forbidden();
+  // Starstory path — v1a Forge shape
+  if (campaign) {
+    const role = await getRole(authSession.user.id, campaign.id);
+    if (!role) return forbidden();
 
-  const db = getDb();
-  const rows = db
-    .prepare(
-      `SELECT id, campaign_id, session_number, status, planning_doc_id, recap_doc_id, created_at, updated_at
-       FROM sessions
-       WHERE campaign_id = ?
-       ORDER BY session_number DESC`,
-    )
-    .all(campaign.id) as Session[];
+    const db = getDb();
+    const rows = db
+      .prepare(
+        `SELECT id, campaign_id, session_number, status, planning_doc_id, recap_doc_id, created_at, updated_at
+         FROM sessions
+         WHERE campaign_id = ?
+         ORDER BY session_number DESC`,
+      )
+      .all(campaign.id) as Session[];
 
-  return NextResponse.json({ sessions: rows }, { status: 200 });
+    return NextResponse.json({ sessions: rows }, { status: 200 });
+  }
+
+  // Legacy fallback — preserves the pre-step-5.1 contract consumed by
+  // `/campaigns/[slug]/page.tsx` via `getCampaignSessionsApi`.
+  const searchParams = searchParamsToRecord(request.nextUrl.searchParams);
+  const legacySummary = await getWebCampaignDetail({
+    campaignSlug,
+    searchParams,
+  });
+  if (!legacySummary) return notFound("Campaign not found");
+  return NextResponse.json({ campaign: legacySummary }, { status: 200 });
 }
 
 // ── POST ─────────────────────────────────────────────────────────────────────
