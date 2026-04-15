@@ -8,6 +8,8 @@ export const TABLES = {
   sessions: "sessions",
   entities: "entities",
   documents: "documents",
+  entity_mentions: "entity_mentions",
+  attachments: "attachments",
 } as const;
 
 export type TableName = (typeof TABLES)[keyof typeof TABLES];
@@ -53,4 +55,17 @@ export const DOCUMENT_COLUMNS = [
   "file_path",
   "created_at",
   "updated_at",
+] as const;
+
+export const ATTACHMENT_COLUMNS = [
+  "id",
+  "campaign_id",
+  "session_id",
+  "document_id",
+  "filename",
+  "stored_path",
+  "mime_type",
+  "byte_size",
+  "uploaded_by",
+  "created_at",
 ] as const;

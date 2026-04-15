@@ -1,5 +1,5 @@
 // Starstory campaign data model — TypeScript interfaces mirroring the SQLite schema.
-// Excluded: arcs, arc_id, attachments, entity_mentions, divergence_records, worldbuilding doc type.
+// Excluded: arcs, arc_id, entity_mentions, divergence_records, worldbuilding doc type.
 
 export type SessionStatus = "planned" | "completed";
 
@@ -46,4 +46,19 @@ export interface Document {
   file_path: string;
   created_at: string;
   updated_at: string;
+}
+
+export type AttachmentMime = "image/png" | "image/jpeg" | "image/webp";
+
+export interface Attachment {
+  id: string;
+  campaign_id: string;
+  session_id: string | null;
+  document_id: string | null;
+  filename: string;
+  stored_path: string;
+  mime_type: AttachmentMime;
+  byte_size: number;
+  uploaded_by: string;
+  created_at: string;
 }

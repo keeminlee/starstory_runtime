@@ -94,16 +94,28 @@ export function readLatestTranscript(sessionId: string): TranscriptRecord | null
   return rowToTranscriptRecord(row);
 }
 
+export type SessionEntityScope = "session" | "campaign-fallback";
+
+export interface SessionEntityListResult {
+  scope: SessionEntityScope;
+  entities: Entity[];
+}
+
 /**
- * Returns the campaign-scoped entity list for a session.
+ * Returns the session-scoped entity list for a session.
  *
- * Alpha stub: returns ALL entities for the session's campaign (not session-scoped).
- * Step 8 (Chronicle) must upgrade this to extract entities mentioned in the session's
- * planning doc (`documents.file_path`) and use this list as a seed for normalization.
- * The current approach is intentional — entity-mention extraction machinery does not
- * exist yet. See PROGRESS.md § Spec → Progress Delta.
+ * Session-scoped: queries `entity_mentions` for rows with `session_id = sessionId`
+ * and joins to `entities` to retrieve the full entity rows. This surfaces exactly
+ * the entities tagged in the session's planning or recap documents.
+ *
+ * Fallback: if no entity_mentions exist for the session, returns ALL entities for
+ * the session's campaign with `scope: 'campaign-fallback'`. Callers should note the
+ * scope and use it to inform normalization quality (session-scoped is higher signal).
+ *
+ * Upgraded in Chronicle sub-step 8.2 from the campaign-scoped alpha stub.
+ * Step 7 CLOSEOUT YELLOW driver (session-scoped getter) is now GREEN.
  */
-export function getSessionEntityList(sessionId: string): Entity[] {
+export function getSessionEntityList(sessionId: string): SessionEntityListResult {
   const db = getDb();
 
   const session = db
@@ -112,17 +124,36 @@ export function getSessionEntityList(sessionId: string): Entity[] {
 
   if (!session) {
     console.warn(`[transcript-ingest] Session not found: ${sessionId}`);
-    return [];
+    return { scope: "campaign-fallback", entities: [] };
   }
 
-  const rows = db
+  // Attempt session-scoped lookup via entity_mentions.
+  const sessionRows = db
+    .prepare(
+      `SELECT DISTINCT e.*
+       FROM entity_mentions em
+       JOIN entities e ON e.id = em.entity_id
+       WHERE em.session_id = ?
+       ORDER BY e.name`
+    )
+    .all(sessionId) as EntityRow[];
+
+  if (sessionRows.length > 0) {
+    console.log(
+      `[transcript-ingest] Loaded ${sessionRows.length} session-scoped entities via entity_mentions for session ${sessionId}`
+    );
+    return { scope: "session", entities: sessionRows.map(rowToEntity) };
+  }
+
+  // Fallback: no entity_mentions for this session — return all campaign entities.
+  const campaignRows = db
     .prepare(`SELECT * FROM entities WHERE campaign_id = ? ORDER BY name`)
     .all(session.campaign_id) as EntityRow[];
 
   console.log(
-    `[transcript-ingest] Loaded ${rows.length} entities for campaign ${session.campaign_id} (session ${sessionId})`
+    `[transcript-ingest] No session-scoped mentions found; falling back to ${campaignRows.length} campaign entities for session ${sessionId}`
   );
-  return rows.map(rowToEntity);
+  return { scope: "campaign-fallback", entities: campaignRows.map(rowToEntity) };
 }
 
 /**

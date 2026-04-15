@@ -70,3 +70,81 @@ export function resolveMarkdownPath(
 ): string {
   return resolveFilePath(campaignSlug, folder, filename);
 }
+
+// ---------------------------------------------------------------------------
+// Asset helpers — BYO image upload (png / jpeg / webp)
+// Assets land under {CAMPAIGNS_ROOT}/{campaignSlug}/assets/{sanitizedFilename}.
+// stored_path is relative to CAMPAIGNS_ROOT, e.g. "my-campaign/assets/map.png".
+// ---------------------------------------------------------------------------
+
+const UNSAFE_PATH_RE = /[/\\:*?"<>|]/g;
+
+/** Sanitize a filename: strip path separators and replace unsafe chars with '_'. */
+function sanitizeFilename(raw: string): string {
+  return raw.replace(UNSAFE_PATH_RE, "_");
+}
+
+function resolveAssetFilePath(campaignSlug: string, filename: string): string {
+  return path.join(getCampaignsRoot(), campaignSlug, "assets", filename);
+}
+
+/** Stored path is relative to CAMPAIGNS_ROOT, used as the DB value. */
+function toStoredPath(campaignSlug: string, filename: string): string {
+  return `${campaignSlug}/assets/${filename}`;
+}
+
+/**
+ * Write an asset buffer to {slug}/assets/{sanitizedFilename}.
+ * Returns { stored_path, byte_size } for DB insertion.
+ */
+export function writeAsset(
+  campaignSlug: string,
+  filename: string,
+  buffer: Buffer,
+): { stored_path: string; byte_size: number } {
+  const safe = sanitizeFilename(filename);
+  const filePath = resolveAssetFilePath(campaignSlug, safe);
+  ensureDir(filePath);
+  fs.writeFileSync(filePath, buffer);
+  return { stored_path: toStoredPath(campaignSlug, safe), byte_size: buffer.length };
+}
+
+/**
+ * Read an asset as a Buffer. Returns null if the file does not exist.
+ * Accepts either a stored_path (relative) or just a filename.
+ */
+export function readAsset(
+  campaignSlug: string,
+  filename: string,
+): Buffer | null {
+  const safe = sanitizeFilename(filename);
+  const filePath = resolveAssetFilePath(campaignSlug, safe);
+  if (!fs.existsSync(filePath)) return null;
+  return fs.readFileSync(filePath);
+}
+
+/**
+ * Resolve an absolute filesystem path from a stored_path column value.
+ * stored_path is relative to CAMPAIGNS_ROOT (e.g. "my-campaign/assets/map.png").
+ */
+export function resolveStoredAssetPath(storedPath: string): string {
+  return path.join(getCampaignsRoot(), storedPath);
+}
+
+/**
+ * List sanitized asset filenames under {slug}/assets/.
+ * Returns [] if the directory does not exist yet.
+ */
+export function listAssets(campaignSlug: string): string[] {
+  const dir = path.join(getCampaignsRoot(), campaignSlug, "assets");
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir).sort();
+}
+
+/**
+ * Delete an asset file at the given stored_path. No-op if the file is missing.
+ */
+export function deleteAsset(storedPath: string): void {
+  const filePath = resolveStoredAssetPath(storedPath);
+  if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+}
