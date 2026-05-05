@@ -3,13 +3,19 @@ export type LogFormat = "pretty" | "json";
 
 export type GuildSttProvider = "whisper" | "deepgram";
 export type SttProvider = GuildSttProvider | "noop" | "debug";
-export type LlmProvider = "openai" | "anthropic" | "google";
+export type LlmProvider = "openai" | "openai-codex" | "anthropic" | "google";
 export type TtsProvider = "openai" | "noop";
 export type BargeInMode = "immediate" | "micro_confirm";
 export type EnvPolicyMode = "development-dotenv" | "production-host" | "test-hermetic";
 export type EnvPolicyConsumer = "runtime" | "web";
 
 export type MeepoMode = "canon" | "ambient" | "lab" | "dormant";
+
+export type OverlayExtraToken = {
+  id: string;
+  label: string;
+  img?: string;
+};
 
 export interface EnvPolicySecretDiagnostic {
   present: boolean;
@@ -75,6 +81,8 @@ export interface Config {
     enabled: boolean;
     provider: LlmProvider;
     openaiModel: string;
+    openaiCodexModel: string;
+    openaiCodexAuthFile?: string;
     anthropicModel: string;
     googleModel: string;
     temperature: number;
@@ -86,6 +94,7 @@ export interface Config {
     port: number;
     voiceChannelId?: string;
     homeVoiceChannelId?: string;
+    extraTokens: OverlayExtraToken[];
   };
 
   voice: {
@@ -94,6 +103,7 @@ export interface Config {
     endSilenceMs: number;
     replyCooldownMs: number;
     interruptActiveMs: number;
+    ignoreBotSpeakers: boolean;
     hushDefault: boolean;
     bargeInMode: BargeInMode;
     microConfirmMs: number;
@@ -119,6 +129,38 @@ export interface Config {
     chunkSizeChars: number;
     model: string;
     voice: string;
+  };
+
+  // Voice-Rei temporary bridge — gated by voiceRei.enabled (VOICE_REI_ENABLED).
+  // Plan: docs/week_6/05_02_2026/PLANS/voice-rei-meepo-bridge/
+  voiceRei: {
+    enabled: boolean;
+    cardPath: string;
+    logDir: string;
+    ttsVoice: string;
+    /** Per-persona TTS routing. Default "openai" preserves current behavior. */
+    ttsProvider: "openai" | "elevenlabs";
+    /** Used when ttsProvider === "elevenlabs". Maps to an ElevenLabs voice_id. */
+    elevenlabsVoiceId: string;
+    /**
+     * Whisper STT prompt used when voice_rei is the active persona. Whisper
+     * biases toward "Ray" over "Rei" by default in English transcripts; a richer
+     * sentence-style prompt is more effective than a single name. Override via
+     * VOICE_REI_STT_PROMPT.
+     */
+    sttPrompt: string;
+  };
+
+  // ElevenLabs TTS — used by Voice-Rei when voiceRei.ttsProvider === "elevenlabs".
+  // Not used elsewhere (Meepo TTS stays on OpenAI). API key is required at the
+  // synthesize call; missing key yields a clear runtime error.
+  elevenlabs: {
+    apiKey: string;
+    modelId: string;
+    stability: number;
+    similarityBoost: number;
+    style: number;
+    useSpeakerBoost: boolean;
   };
 
   audioFx: {

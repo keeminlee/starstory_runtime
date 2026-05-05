@@ -14,7 +14,7 @@ import { goldmem } from "./goldmem.js";
 import type { CommandCtx } from "./index.js";
 import fs from "node:fs";
 import { getDbForCampaign } from "../db.js";
-import { getGuildDmUserId, resolveCampaignSlug } from "../campaign/guildConfig.js";
+import { getGuildDmRoleId, getGuildDmUserId, resolveCampaignSlug } from "../campaign/guildConfig.js";
 import { resolveMeepoActionLogPaths } from "../ledger/meepoActionLogging.js";
 import {
   getActiveSession,
@@ -35,6 +35,8 @@ import { loadState } from "../ledger/awakeningStateRepo.js";
 import { getPendingPromptFromState, resolveModalTextFallback } from "../awakening/wakeIdentity.js";
 import { PermissionFlagsBits } from "discord.js";
 import { resetAwakeningForGuild } from "../awakening/resetAwakeningForGuild.js";
+import { cfg } from "../config/env.js";
+import { buildTokensFromRegistry, overlayRefreshPresence, setOverlayActiveGuild } from "../overlay/server.js";
 
 /**
  * Session-kind vocabulary for /lab wake:
@@ -748,6 +750,11 @@ function buildLabData(): SlashCommandBuilder {
             .setDescription("The operator input to send to Prime.")
             .setRequired(true)
         )
+    )
+    .addSubcommand((sub) =>
+      sub
+        .setName("overlay")
+        .setDescription("Refresh OBS overlay presence from your current voice channel (falls back to configured one).")
     );
 
   for (const [family, command] of Object.entries(familyCommands)) {
@@ -764,6 +771,132 @@ function buildLabData(): SlashCommandBuilder {
   }
 
   return root;
+}
+
+async function executeLabOverlayRefresh(interaction: any): Promise<void> {
+  // Tell the overlay HTTP server which guild's registry to serve from /tokens.json.
+  // Without this, OBS Browser Source has no guild context and falls back to GUILD_ID env.
+  const invocationGuildId = interaction.guild?.id ?? interaction.guildId;
+  if (typeof invocationGuildId === "string" && invocationGuildId.length > 0) {
+    setOverlayActiveGuild(invocationGuildId);
+  }
+
+  // Prefer the invoker's current voice channel; fall back to OVERLAY_VOICE_CHANNEL_ID
+  // when the user isn't in voice. This makes /lab overlay self-targeting from
+  // wherever Keemin happens to be sitting, without needing per-channel config.
+  const invokerVoiceChannelId: string | null =
+    typeof interaction.member?.voice?.channelId === "string"
+      ? interaction.member.voice.channelId
+      : null;
+  const fallbackChannelId = cfg.overlay.voiceChannelId;
+  const overlayChannelId = invokerVoiceChannelId ?? fallbackChannelId;
+
+  if (!overlayChannelId) {
+    await interaction.reply({
+      content: "Join a voice channel first, or set OVERLAY_VOICE_CHANNEL_ID for a fallback.",
+      ephemeral: true,
+    });
+    return;
+  }
+
+  let channel: any;
+  try {
+    channel = await interaction.guild?.channels?.fetch?.(overlayChannelId);
+  } catch {
+    channel = null;
+  }
+
+  if (!channel?.isVoiceBased?.()) {
+    const sourceLabel = invokerVoiceChannelId ? "your current voice channel" : "configured overlay channel";
+    await interaction.reply({
+      content: `${sourceLabel} <#${overlayChannelId}> is unavailable or is not a voice channel.`,
+      ephemeral: true,
+    });
+    return;
+  }
+
+  const sourceLabel = invokerVoiceChannelId ? "your voice channel" : "configured overlay channel";
+
+  const presentIds = new Set<string>();
+  for (const member of channel.members?.values?.() ?? []) {
+    if (typeof member?.id === "string" && member.id.trim()) {
+      presentIds.add(member.id.trim());
+    }
+  }
+
+  const botUserId =
+    typeof interaction.client?.user?.id === "string"
+      ? interaction.client.user.id
+      : typeof interaction.guild?.members?.me?.id === "string"
+        ? interaction.guild.members.me.id
+        : null;
+  if (botUserId && presentIds.has(botUserId)) {
+    presentIds.add("meepo");
+  }
+
+  // The DM token is keyed by dmRoleId (not user ID). When the configured DM
+  // user is in voice — OR any voice-channel member has the DM role assigned —
+  // push the role ID so the DM token lights up. Discord member IDs never equal
+  // a role ID, so without this bridge the DM token never lights.
+  // Prefer the per-guild DM role (set via awaken flow); fall back to env DM_ROLE_ID.
+  const guildIdForDm = interaction.guild?.id ?? interaction.guildId;
+  const dmRoleId = (guildIdForDm ? getGuildDmRoleId(guildIdForDm) : null) || cfg.discord?.dmRoleId || "";
+  const dmUserId = guildIdForDm ? getGuildDmUserId(guildIdForDm) : null;
+  if (dmRoleId && guildIdForDm) {
+    let dmIsPresent = !!(dmUserId && presentIds.has(dmUserId));
+    if (!dmIsPresent) {
+      // Walk voice-channel members and check role membership directly.
+      for (const member of channel.members?.values?.() ?? []) {
+        if (member?.roles?.cache?.has?.(dmRoleId)) {
+          dmIsPresent = true;
+          break;
+        }
+      }
+    }
+    if (dmIsPresent) presentIds.add(dmRoleId);
+  }
+
+  const result = overlayRefreshPresence(presentIds);
+
+  // Diagnostic: which presence IDs match a registered overlay token vs not?
+  // Without a token entry, the dock has nothing to light up — most common
+  // cause of "command works but my token doesn't show".
+  let diagnostic = "";
+  try {
+    const guildId = interaction.guild?.id ?? interaction.guildId;
+    if (guildId) {
+      const campaignSlug = resolveCampaignSlug({ guildId });
+      const { tokens } = buildTokensFromRegistry({ guildId, campaignSlug });
+      const tokenIds = new Set(Object.keys(tokens));
+      const matched: string[] = [];
+      const unmatched: string[] = [];
+      for (const id of presentIds) {
+        if (tokenIds.has(id)) matched.push(tokens[id]?.label ?? id);
+        else unmatched.push(id);
+      }
+      const parts: string[] = [];
+      parts.push(matched.length > 0
+        ? `lit=${matched.length} (${matched.join(", ")})`
+        : "lit=0");
+      if (unmatched.length > 0) {
+        const preview = unmatched
+          .slice(0, 5)
+          .map((id) => id === "meepo" ? "meepo" : `<@${id}>`)
+          .join(", ");
+        const more = unmatched.length > 5 ? ` +${unmatched.length - 5} more` : "";
+        parts.push(`no_token=${unmatched.length} (${preview}${more})`);
+      }
+      diagnostic = ` ${parts.join(" ")}`;
+    }
+  } catch (err) {
+    // Diagnostic best-effort; do not fail the command.
+    diagnostic = "";
+  }
+
+  await interaction.reply({
+    content: `Overlay refreshed from ${sourceLabel} <#${overlayChannelId}>: present=${result.present}, cleared=${result.cleared}.${diagnostic}`,
+    ephemeral: true,
+  });
 }
 
 function createRoutedInteraction(interaction: any, route: Route): any {
@@ -902,6 +1035,11 @@ export const lab = {
 
       if (exposedSubcommand === "prime") {
         await routeToPrime(interaction, ctx);
+        return;
+      }
+
+      if (exposedSubcommand === "overlay") {
+        await executeLabOverlayRefresh(interaction);
         return;
       }
 

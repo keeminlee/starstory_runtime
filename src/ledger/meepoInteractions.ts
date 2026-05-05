@@ -18,7 +18,8 @@ export type Trigger =
   | "in_bound_channel"
   | "latched_followup"
   | "direct_question"
-  | "direct_instruction";
+  | "direct_instruction"
+  | "voice_rei_always";
 
 const DIRECT_INSTRUCTION_PATTERN = /\b(remember|note|don't forget|keep in mind|write down|remind me)\b/i;
 

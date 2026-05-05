@@ -24,10 +24,32 @@ function escapeRe(s: string): string {
 }
 
 function getNameVariants(formOrPersonaId?: string): string[] {
+  // Voice-Rei is a non-Meepo identity speaking through Meepo's transport.
+  // "Hey Meepo" must NOT wake Voice-Rei, so the base "meepo" alias is suppressed
+  // for that persona only. Other personas (meta_meepo, diegetic_meepo, xoblob,
+  // campaign rei) are all Meepo variants and keep "meepo" in their wakeword set
+  // so existing behavior is preserved.
+  if (formOrPersonaId === "voice_rei") {
+    const set = new Set<string>();
+    try {
+      const persona = getPersona(formOrPersonaId);
+      if (persona?.displayName) set.add(persona.displayName.toLowerCase());
+    } catch {
+      // Voice-Rei may not be loaded (env flag off); fall back to literal.
+      set.add("rei");
+    }
+    return Array.from(set);
+  }
+
   const set = new Set<string>(["meepo"]);
   if (formOrPersonaId) {
-    const persona = getPersona(formOrPersonaId);
-    if (persona?.displayName) set.add(persona.displayName.toLowerCase());
+    try {
+      const persona = getPersona(formOrPersonaId);
+      if (persona?.displayName) set.add(persona.displayName.toLowerCase());
+    } catch {
+      // Unknown persona id — keep the meepo default rather than throwing
+      // up through the voice receiver hot path.
+    }
   }
   return Array.from(set);
 }

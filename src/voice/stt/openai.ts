@@ -14,8 +14,31 @@ import { pcmToWav } from "./wav.js";
 import { toFile } from "openai/uploads";
 import { cfg } from "../../config/env.js";
 import type { SttTranscriptionMeta } from "./provider.js";
-import { getGuildSttPrompt } from "./promptState.js";
+import { buildSttPromptFromNames, getGuildSttPrompt, parsePromptNames } from "./promptState.js";
+import { getEffectivePersonaId } from "../../meepo/personaState.js";
+import { getPersona } from "../../personas/index.js";
+import { getVoiceReiSampleLines } from "../../personas/voiceRei.js";
 import { MeepoError } from "../../errors/meepoError.js";
+
+/**
+ * Resolve the active persona for the given guild, returning null on any failure.
+ * Used to bias Whisper toward the bot's name (load-bearing for voice_rei
+ * wakeword — Whisper's English bias favors "Ray" over "Rei").
+ */
+function getActivePersonaForStt(
+  guildId: string | null | undefined
+): { id: string; displayName: string } | null {
+  if (!guildId) return null;
+  try {
+    const personaId = getEffectivePersonaId(guildId);
+    const persona = getPersona(personaId);
+    const displayName = persona?.displayName?.trim();
+    if (!displayName) return null;
+    return { id: persona.id, displayName };
+  } catch {
+    return null;
+  }
+}
 
 const sttLog = log.withScope("stt");
 
@@ -125,11 +148,52 @@ export class OpenAiSttProvider implements SttProvider {
           language: this.language,
         };
 
-        const effectivePrompt = getGuildSttPrompt(opts?.guildId) ?? cfg.stt.prompt;
+        // Persona-aware Whisper prompt:
+        //   - voice_rei: use the richer cfg.voiceRei.sttPrompt (defaults to a
+        //     sentence-style hint that anchors "Rei" against Whisper's
+        //     "Ray" bias). Merge with any guild override / env STT_PROMPT.
+        //   - any other persona: prepend the persona's displayName to the
+        //     existing STT prompt so the bot's own name transcribes robustly.
+        const baseSttPrompt = getGuildSttPrompt(opts?.guildId) ?? cfg.stt.prompt ?? null;
+        const activePersona = getActivePersonaForStt(opts?.guildId);
+        let effectivePrompt: string | null = baseSttPrompt;
+        let promptSource: "voice_rei" | "persona" | "base" | "none" = baseSttPrompt ? "base" : "none";
+        if (activePersona?.id === "voice_rei") {
+          // Prefer the rei-card's sample_lines (Rei's actual voice — strongest
+          // bias against "Ray"). Fall back to the configured static prompt.
+          const sampleLines = getVoiceReiSampleLines();
+          const reiHint = sampleLines && sampleLines.length > 0
+            ? sampleLines.join(" ")
+            : cfg.voiceRei.sttPrompt;
+          if (reiHint && reiHint.trim().length > 0) {
+            effectivePrompt = baseSttPrompt
+              ? `${reiHint} ${baseSttPrompt}`
+              : reiHint;
+            promptSource = "voice_rei";
+          }
+        } else if (activePersona?.displayName) {
+          effectivePrompt = buildSttPromptFromNames(
+            [activePersona.displayName],
+            parsePromptNames(baseSttPrompt)
+          );
+          promptSource = "persona";
+        }
 
         // Add prompt if configured (guides vocabulary/style)
         if (effectivePrompt) {
           transcribeRequest.prompt = effectivePrompt;
+        }
+
+        if (cfg.voice.debug) {
+          const previewLen = 80;
+          const preview = effectivePrompt
+            ? effectivePrompt.length > previewLen
+              ? `${effectivePrompt.slice(0, previewLen)}...`
+              : effectivePrompt
+            : "(none)";
+          sttLog.debug(
+            `STT prompt source=${promptSource} persona=${activePersona?.id ?? "(none)"} preview="${preview.replace(/\n/g, " ")}"`
+          );
         }
 
         const response = await client.audio.transcriptions.create(transcribeRequest);

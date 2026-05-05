@@ -1,12 +1,14 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 const accessState = vi.hoisted(() => ({ devUserIds: ["dev-user"] as string[] }));
+const overlayRefreshPresenceMock = vi.hoisted(() => vi.fn(() => ({ present: 4, cleared: 2 })));
+const setOverlayActiveGuildMock = vi.hoisted(() => vi.fn());
 
 vi.mock("../config/env.js", () => ({
   cfg: {
     logging: { level: "warn", scopes: [], format: "pretty" },
     voice: { debug: false },
-    overlay: { port: 7777, homeVoiceChannelId: null },
+    overlay: { port: 7777, voiceChannelId: "voice-1", homeVoiceChannelId: null, extraTokens: [] },
     data: { root: ".", campaignsDir: "campaigns" },
     mode: "ambient",
     access: accessState,
@@ -35,7 +37,13 @@ vi.mock("../commands/session.js", () => ({ session: stubLegacyCommand }));
 vi.mock("../commands/meeps.js", () => ({ meeps: stubLegacyCommand }));
 vi.mock("../commands/missions.js", () => ({ missions: stubLegacyCommand }));
 vi.mock("../commands/goldmem.js", () => ({ goldmem: stubLegacyCommand }));
+vi.mock("../overlay/server.js", () => ({
+  overlayRefreshPresence: overlayRefreshPresenceMock,
+  setOverlayActiveGuild: setOverlayActiveGuildMock,
+}));
 vi.mock("../campaign/guildConfig.js", () => ({
+  getGuildDmRoleId: vi.fn(() => null),
+  getGuildDmUserId: vi.fn(() => null),
   resolveCampaignSlug: vi.fn(() => "default"),
 }));
 vi.mock("../db.js", () => ({
@@ -44,6 +52,8 @@ vi.mock("../db.js", () => ({
 
 afterEach(() => {
   accessState.devUserIds = ["dev-user"];
+  overlayRefreshPresenceMock.mockClear();
+  setOverlayActiveGuildMock.mockClear();
   vi.clearAllMocks();
   vi.resetModules();
 });
@@ -93,6 +103,54 @@ describe("lab gating contract", () => {
 
     expect(reply).toHaveBeenCalledWith({
       content: "Unknown /lab family: unknown",
+      ephemeral: true,
+    });
+  });
+
+  test("/lab overlay refreshes presence from the configured voice channel", async () => {
+    accessState.devUserIds = ["dev-user"];
+    const { lab } = await import("../commands/lab.js");
+    const directSubcommands = ((lab.data.toJSON().options ?? []) as any[])
+      .filter((option) => option.type === 1)
+      .map((option) => option.name);
+    expect(directSubcommands).toContain("overlay");
+
+    const reply = vi.fn(async () => {});
+    const members = new Map<string, { id: string }>([
+      ["user-1", { id: "user-1" }],
+      ["rei-bot", { id: "rei-bot" }],
+      ["meepo-bot", { id: "meepo-bot" }],
+    ]);
+
+    await lab.execute(
+      {
+        user: { id: "dev-user" },
+        guildId: "guild-1",
+        client: { user: { id: "meepo-bot" } },
+        guild: {
+          channels: {
+            fetch: vi.fn(async () => ({
+              isVoiceBased: () => true,
+              members,
+            })),
+          },
+        },
+        options: {
+          getSubcommandGroup: () => null,
+          getSubcommand: () => "overlay",
+        },
+        reply,
+      } as any,
+      { guildId: "guild-1" } as any
+    );
+
+    expect(overlayRefreshPresenceMock).toHaveBeenCalledTimes(1);
+    expect(setOverlayActiveGuildMock).toHaveBeenCalledWith("guild-1");
+    const refreshCalls = overlayRefreshPresenceMock.mock.calls as unknown as Array<[Iterable<string>]>;
+    const refreshedIds = Array.from(refreshCalls[0]?.[0] ?? []).sort();
+    expect(refreshedIds).toEqual(["meepo", "meepo-bot", "rei-bot", "user-1"]);
+    expect(reply).toHaveBeenCalledWith({
+      content: "Overlay refreshed from configured overlay channel <#voice-1>: present=4, cleared=2.",
       ephemeral: true,
     });
   });

@@ -13,6 +13,16 @@ const leaveVoiceMock = vi.fn();
 const startReceiverMock = vi.fn();
 const stopReceiverMock = vi.fn();
 const overlayEmitPresenceMock = vi.fn();
+const stubLabFamilyCommand = {
+  data: {
+    toJSON: () => ({
+      name: "stub",
+      description: "stub",
+      options: [{ type: 1, name: "noop", description: "noop", options: [] }],
+    }),
+  },
+  execute: vi.fn(async () => undefined),
+};
 
 let currentVoiceState: { channelId: string } | null = null;
 
@@ -57,15 +67,27 @@ vi.mock("../overlay/server.js", () => ({
   overlayEmitPresence: overlayEmitPresenceMock,
 }));
 
+vi.mock("../commands/starstory.js", () => ({
+  executeLabAwakenRespond: vi.fn(async () => undefined),
+  executeLabDoctor: vi.fn(async () => undefined),
+  executeLabSleep: vi.fn(async () => undefined),
+}));
+
+vi.mock("../commands/session.js", () => ({ session: stubLabFamilyCommand }));
+vi.mock("../commands/meeps.js", () => ({ meeps: stubLabFamilyCommand }));
+vi.mock("../commands/missions.js", () => ({ missions: stubLabFamilyCommand }));
+vi.mock("../commands/goldmem.js", () => ({ goldmem: stubLabFamilyCommand }));
+
 function configureHermeticEnv(tempDir: string): void {
   vi.stubEnv("DATA_ROOT", tempDir);
   vi.stubEnv("DATA_CAMPAIGNS_DIR", "campaigns");
   vi.stubEnv("DATA_DB_FILENAME", "db.sqlite");
   vi.stubEnv("MIGRATIONS_SILENT", "1");
   vi.stubEnv("DEFAULT_CAMPAIGN_SLUG", "default");
+  vi.stubEnv("DEV_USER_IDS", "dm-user");
 }
 
-function buildInteraction(args?: { subcommand?: string }) {
+function buildInteraction(args?: { subcommand?: string; subcommandGroup?: string | null }) {
   return {
     type: InteractionType.ApplicationCommand,
     guildId: "guild-1",
@@ -94,7 +116,7 @@ function buildInteraction(args?: { subcommand?: string }) {
     editReply: vi.fn(async () => undefined),
     deferReply: vi.fn(async () => undefined),
     options: {
-      getSubcommandGroup: () => null,
+      getSubcommandGroup: () => args?.subcommandGroup ?? null,
       getSubcommand: () => args?.subcommand ?? "join",
       getString: () => null,
       getBoolean: () => null,
@@ -168,6 +190,79 @@ describe("legacy lab session persistence", () => {
     expect(interaction.deferReply).toHaveBeenCalledWith({ ephemeral: true });
     expect(interaction.editReply).toHaveBeenCalledWith({
       content: "*poof!* Meepo is here! Listening in <#voice-1>! Meep meep! 🎧",
+    });
+    expect(overlayEmitPresenceMock).toHaveBeenCalledWith("meepo", true);
+
+    db.close();
+  });
+
+  test("/lab meepo join routes through legacy join and marks Meepo present on overlay", async () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "meepo-lab-routed-join-"));
+    tempDirs.push(tempDir);
+    configureHermeticEnv(tempDir);
+
+    joinVoiceMock.mockResolvedValue({ id: "connection-1" });
+    startReceiverMock.mockReturnValue({
+      ok: true,
+      reason: "started",
+      channelId: "voice-1",
+    });
+
+    const { lab } = await import("../commands/lab.js");
+    const { getDbForCampaign } = await import("../db.js");
+
+    const db = getDbForCampaign("default");
+    const interaction = buildInteraction({ subcommandGroup: "meepo", subcommand: "join" });
+    const execCtx = {
+      guildId: "guild-1",
+      campaignSlug: "default",
+      dbPath: "test.sqlite",
+      db,
+      trace_id: "trace-lab-meepo-join",
+      interaction_id: "interaction-lab-meepo-join",
+    } as any;
+
+    await lab.execute(interaction, execCtx);
+
+    expect(joinVoiceMock).toHaveBeenCalledTimes(1);
+    expect(startReceiverMock).toHaveBeenCalledWith("guild-1");
+    expect(overlayEmitPresenceMock).toHaveBeenCalledWith("meepo", true);
+    expect(interaction.deferReply).toHaveBeenCalledWith({ ephemeral: true });
+    expect(interaction.editReply).toHaveBeenCalledWith({
+      content: "*poof!* Meepo is here! Listening in <#voice-1>! Meep meep! 🎧",
+    });
+
+    db.close();
+  });
+
+  test("/lab meepo join refreshes Meepo overlay presence when already connected", async () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "meepo-lab-routed-join-present-"));
+    tempDirs.push(tempDir);
+    configureHermeticEnv(tempDir);
+    currentVoiceState = { channelId: "voice-1" };
+
+    const { lab } = await import("../commands/lab.js");
+    const { getDbForCampaign } = await import("../db.js");
+
+    const db = getDbForCampaign("default");
+    const interaction = buildInteraction({ subcommandGroup: "meepo", subcommand: "join" });
+    const execCtx = {
+      guildId: "guild-1",
+      campaignSlug: "default",
+      dbPath: "test.sqlite",
+      db,
+      trace_id: "trace-lab-meepo-join-present",
+      interaction_id: "interaction-lab-meepo-join-present",
+    } as any;
+
+    await lab.execute(interaction, execCtx);
+
+    expect(joinVoiceMock).not.toHaveBeenCalled();
+    expect(startReceiverMock).not.toHaveBeenCalled();
+    expect(overlayEmitPresenceMock).toHaveBeenCalledWith("meepo", true);
+    expect(interaction.reply).toHaveBeenCalledWith({
+      content: "Meep! Meepo is already here with you!",
+      ephemeral: true,
     });
 
     db.close();

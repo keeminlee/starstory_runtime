@@ -81,6 +81,7 @@ import {
 import { getSttProviderInfo } from "../voice/stt/provider.js";
 import { getTtsProviderInfo } from "../voice/tts/provider.js";
 import { voicePlaybackController } from "../voice/voicePlaybackController.js";
+import { overlayEmitPresence } from "../overlay/server.js";
 import { getMeepoContextWorkerStatus } from "../ledger/meepoContextWorker.js";
 import { initState, loadState, saveProgress } from "../ledger/awakeningStateRepo.js";
 import { metaMeepoVoice, type DoctorCheck } from "../ui/metaMeepoVoice.js";
@@ -1754,6 +1755,7 @@ async function ensureVoiceConnection(interaction: any, guildId: string): Promise
       throw new Error(`Receiver startup failed (${receiverResult.reason})`);
     }
     setVoiceHushEnabled(guildId, true);
+    overlayEmitPresence("meepo", true);
     return {
       joinedVoiceChannelId: null,
       stayPutNotice:
@@ -1793,6 +1795,7 @@ async function ensureVoiceConnection(interaction: any, guildId: string): Promise
     hushEnabled: true,
     connectedAt: Date.now(),
   });
+  overlayEmitPresence("meepo", true);
 
   const receiverResult = startReceiver(guildId);
   if (receiverResult && !receiverResult.ok) {

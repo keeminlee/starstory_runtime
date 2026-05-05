@@ -2,6 +2,7 @@ import { META_MEEPO_PERSONA } from "./metaMeepo.js";
 import { DIEGETIC_MEEPO_PERSONA, MEEPO_PERSONA } from "./meepo.js";
 import { XOBLOB_PERSONA } from "./xoblob.js";
 import { REI_PERSONA } from "./rei.js";
+import { getVoiceReiPersona, isVoiceReiEnabled } from "./voiceRei.js";
 
 export type StyleSpec = {
   name: string;                 // Display name / nickname target
@@ -98,16 +99,23 @@ export function compileStyleGuard(spec: StyleSpec): string {
 
 /** Get persona by persona_id or form_id (form_id is cosmetic; persona_id governs prompt + memory + guardrails). */
 export function getPersona(personaOrFormId: string): Persona {
+  if (personaOrFormId === "voice_rei" && isVoiceReiEnabled()) {
+    return getVoiceReiPersona();
+  }
   const persona = PERSONAS[personaOrFormId];
   if (!persona) {
-    throw new Error(`Unknown persona/form_id: ${personaOrFormId}. Valid: ${Object.keys(PERSONAS).join(", ")}`);
+    const valid = Object.keys(PERSONAS);
+    if (isVoiceReiEnabled()) valid.push("voice_rei");
+    throw new Error(`Unknown persona/form_id: ${personaOrFormId}. Valid: ${valid.join(", ")}`);
   }
   return persona;
 }
 
 /** Persona IDs only (for switching and state). form_id "meepo" is an alias; use diegetic_meepo for campaign. */
 export function getAvailablePersonaIds(): string[] {
-  return ["meta_meepo", "diegetic_meepo", "xoblob", "rei"];
+  const ids = ["meta_meepo", "diegetic_meepo", "xoblob", "rei"];
+  if (isVoiceReiEnabled()) ids.push("voice_rei");
+  return ids;
 }
 
 /** Form IDs for display/nickname (cosmetic). */

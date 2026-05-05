@@ -10,7 +10,7 @@ import * as path from 'path';
 import { log } from '../utils/logger.js';
 import { setSpeaking, getSpeakingState, onSpeakingStateChange, setPresence, getPresenceState, onPresenceStateChange } from './speakingState.js';
 import { loadRegistryForScope } from '../registry/loadRegistry.js';
-import { resolveCampaignSlug } from '../campaign/guildConfig.js';
+import { getGuildDmRoleId, resolveCampaignSlug } from '../campaign/guildConfig.js';
 import { cfg } from '../config/env.js';
 
 const overlayLog = log.withScope("overlay");
@@ -22,6 +22,26 @@ let wss: WebSocketServer | null = null;
 const overlayPort = cfg.overlay.port;
 const dmRoleId = cfg.discord?.dmRoleId ?? '';
 
+/**
+ * In-memory active-guild for the overlay's HTTP routes (notably /tokens.json).
+ * The HTTP request itself carries no guild context, so commands like /lab overlay
+ * call setOverlayActiveGuild(...) to tell the overlay which campaign's registry
+ * to serve. Falls back to cfg.discord.guildId (GUILD_ID env), then errors.
+ */
+let overlayActiveGuild: { guildId: string } | null = null;
+
+export function setOverlayActiveGuild(guildId: string): void {
+  if (typeof guildId === 'string' && guildId.trim().length > 0) {
+    overlayActiveGuild = { guildId: guildId.trim() };
+  }
+}
+
+export function getOverlayActiveGuild(): string | null {
+  if (overlayActiveGuild?.guildId) return overlayActiveGuild.guildId;
+  if (cfg.discord?.guildId && cfg.discord.guildId.trim().length > 0) return cfg.discord.guildId.trim();
+  return null;
+}
+
 // In-memory broadcast queue (buffer messages if no active connections)
 const activeBroadcasters = new Set<WebSocket>();
 
@@ -29,19 +49,27 @@ const activeBroadcasters = new Set<WebSocket>();
  * Build token configuration from registry
  * Returns {order: [...], tokens: {...}} structure
  */
-function buildTokensFromRegistry(scope: { guildId: string; campaignSlug: string }) {
+export function buildTokensFromRegistry(scope: { guildId: string; campaignSlug: string }) {
   const registry = loadRegistryForScope(scope);
   const tokens: Record<string, { label: string; img: string }> = {};
   const order: string[] = [];
+  const addToken = (id: string, token: { label: string; img: string }) => {
+    tokens[id] = token;
+    if (!order.includes(id)) {
+      order.push(id);
+    }
+  };
 
-  // Add DM token first
-  if (dmRoleId) {
-    tokens[dmRoleId] = {
+  // Add DM token first. Prefer the per-guild DM role configured via the
+  // setup/awaken flow; fall back to the global DM_ROLE_ID env var.
+  const effectiveDmRoleId =
+    (scope?.guildId ? getGuildDmRoleId(scope.guildId) : null) || dmRoleId;
+  if (effectiveDmRoleId) {
+    addToken(effectiveDmRoleId, {
       label: 'DM',
       img: '/static/tokens/dm.png',
-    };
-    order.push(dmRoleId);
-    overlayLog.debug(`Added DM token`);
+    });
+    overlayLog.debug(`Added DM token (role ${effectiveDmRoleId})`);
   }
 
   // Add PC tokens from registry (sorted by canonical name)
@@ -49,21 +77,27 @@ function buildTokensFromRegistry(scope: { guildId: string; campaignSlug: string 
   for (const pc of pcs) {
     if (pc.discord_user_id) {
       const tokenName = pc.canonical_name.toLowerCase().replace(/\s+/g, '_');
-      tokens[pc.discord_user_id] = {
+      addToken(pc.discord_user_id, {
         label: pc.canonical_name,
         img: `/static/tokens/${tokenName}.png`,
-      };
-      order.push(pc.discord_user_id);
+      });
       overlayLog.debug(`Added PC token: ${pc.canonical_name}`);
     }
   }
 
+  for (const token of cfg.overlay.extraTokens) {
+    addToken(token.id, {
+      label: token.label,
+      img: token.img ?? `/static/tokens/${token.label.toLowerCase().replace(/\s+/g, '_')}.png`,
+    });
+    overlayLog.debug(`Added extra overlay token: ${token.label}`);
+  }
+
   // Add Meepo token last
-  tokens['meepo'] = {
+  addToken('meepo', {
     label: 'Meepo',
     img: '/static/tokens/meepo.png',
-  };
-  order.push('meepo');
+  });
 
   overlayLog.info(`Built tokens for ${order.length} characters`);
   return { order, tokens };
@@ -79,12 +113,21 @@ function setupRoutes(router: Router) {
     res.sendFile(overlayPath);
   });
 
-  // Serve tokens.json (dynamically loaded from registry)
+  // Serve tokens.json (dynamically loaded from registry).
+  // Guild resolution priority:
+  //   1) ?guild_id=<id> query param (explicit per-request override)
+  //   2) overlayActiveGuild — set by the most recent /lab overlay invocation
+  //   3) cfg.discord.guildId — env GUILD_ID fallback
   router.get('/tokens.json', (req: Request, res: Response) => {
     try {
-      const overlayGuildId = cfg.discord?.guildId;
+      const queryGuildId = typeof req.query?.guild_id === 'string' ? req.query.guild_id : null;
+      const overlayGuildId = (queryGuildId && queryGuildId.trim().length > 0)
+        ? queryGuildId.trim()
+        : getOverlayActiveGuild();
       if (!overlayGuildId) {
-        throw new Error('OVERLAY runtime scope missing guildId (cfg.discord.guildId)');
+        throw new Error(
+          'OVERLAY runtime scope missing guildId. Run /lab overlay from a guild once, or set GUILD_ID env, or pass ?guild_id=<id>.'
+        );
       }
 
       const campaignSlug = resolveCampaignSlug({ guildId: overlayGuildId });
@@ -257,6 +300,28 @@ export function overlayEmitSpeaking(
  */
 export function overlayEmitPresence(id: string, present: boolean) {
   setPresence(id, present);
+}
+
+export function overlayRefreshPresence(ids: Iterable<string>): { present: number; cleared: number } {
+  const presentIds = new Set(
+    Array.from(ids)
+      .map((id) => id.trim())
+      .filter(Boolean),
+  );
+  let cleared = 0;
+
+  for (const [id, present] of getPresenceState()) {
+    if (present && !presentIds.has(id)) {
+      setPresence(id, false);
+      cleared++;
+    }
+  }
+
+  for (const id of presentIds) {
+    setPresence(id, true);
+  }
+
+  return { present: presentIds.size, cleared };
 }
 
 /**

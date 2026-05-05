@@ -1685,7 +1685,7 @@ function applyMigrations(db: Database.Database) {
         message_id TEXT,
         speaker_id TEXT,
         speaker_name TEXT,
-        role TEXT CHECK(role IN ('player','meepo','system')) NOT NULL,
+        role TEXT CHECK(role IN ('player','meepo','system','voice_rei')) NOT NULL,
         content_raw TEXT NOT NULL,
         content_norm TEXT,
         ts_ms INTEGER NOT NULL,
@@ -1696,6 +1696,45 @@ function applyMigrations(db: Database.Database) {
       CREATE INDEX idx_meepo_convo_log_channel ON meepo_convo_log(channel_id, ts_ms);
       CREATE UNIQUE INDEX idx_meepo_convo_log_message ON meepo_convo_log(message_id) WHERE message_id IS NOT NULL;
     `);
+  } else {
+    // Migration: extend role CHECK constraint to allow 'voice_rei'.
+    // SQLite cannot ALTER a CHECK constraint in place; rebuild the table when
+    // the existing CHECK does not already include voice_rei.
+    // Plan: docs/week_6/05_02_2026/PLANS/voice-rei-meepo-bridge/
+    const convoLogSchemaRow = db
+      .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'meepo_convo_log'")
+      .get() as { sql: string | null } | undefined;
+    const convoLogSchemaSql = convoLogSchemaRow?.sql ?? "";
+    if (convoLogSchemaSql && !/voice_rei/.test(convoLogSchemaSql)) {
+      console.log("Migrating: extending meepo_convo_log.role CHECK to include 'voice_rei'");
+      db.exec(`
+        BEGIN;
+        CREATE TABLE meepo_convo_log__new (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          session_id TEXT NOT NULL,
+          channel_id TEXT NOT NULL,
+          message_id TEXT,
+          speaker_id TEXT,
+          speaker_name TEXT,
+          role TEXT CHECK(role IN ('player','meepo','system','voice_rei')) NOT NULL,
+          content_raw TEXT NOT NULL,
+          content_norm TEXT,
+          ts_ms INTEGER NOT NULL,
+          FOREIGN KEY(session_id) REFERENCES sessions(session_id) ON DELETE CASCADE
+        );
+        INSERT INTO meepo_convo_log__new
+          (id, session_id, channel_id, message_id, speaker_id, speaker_name, role, content_raw, content_norm, ts_ms)
+        SELECT
+          id, session_id, channel_id, message_id, speaker_id, speaker_name, role, content_raw, content_norm, ts_ms
+        FROM meepo_convo_log;
+        DROP TABLE meepo_convo_log;
+        ALTER TABLE meepo_convo_log__new RENAME TO meepo_convo_log;
+        CREATE INDEX idx_meepo_convo_log_session ON meepo_convo_log(session_id, ts_ms);
+        CREATE INDEX idx_meepo_convo_log_channel ON meepo_convo_log(channel_id, ts_ms);
+        CREATE UNIQUE INDEX idx_meepo_convo_log_message ON meepo_convo_log(message_id) WHERE message_id IS NOT NULL;
+        COMMIT;
+      `);
+    }
   }
 
   // Migration: Create meepo_convo_candidate table (Layer 0 - Conversation Memory)
