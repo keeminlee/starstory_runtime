@@ -15,8 +15,9 @@
  * Plan: docs/week_7/05_09_2026/PLANS/voice-rei-internal-monologue-bridge/
  */
 
-import { watch, type FSWatcher } from "node:fs";
+import { watch, existsSync, mkdirSync, writeFileSync, type FSWatcher } from "node:fs";
 import { open, type FileHandle } from "node:fs/promises";
+import { dirname } from "node:path";
 
 import { cfg } from "../config/env.js";
 import { log } from "../utils/logger.js";
@@ -64,10 +65,17 @@ export function startInnerThoughtsWatch(): void {
     return;
   }
   state.watchedPath = path;
+
+  // Ensure the file exists before arming watch — fs.watch throws ENOENT if the
+  // file is missing at arm time, which would leave us with no live pings until
+  // the next bot restart (after substrate happens to write). Pre-creating an
+  // empty file removes that bootstrapping problem; substrate's egress tool
+  // appends, so an empty seed is a no-op.
+  ensureFileExists(path);
+
   void readNewSinceCursor(path);
   try {
     state.watcher = watch(path, { persistent: false }, (event) => {
-      // Both 'change' and 'rename' (some editors atomic-write) trigger a re-read.
       itLog.debug(`inner-thoughts ${event} event; re-reading`);
       void readNewSinceCursor(path);
     });
@@ -76,6 +84,18 @@ export function startInnerThoughtsWatch(): void {
     itLog.warn(
       `inner-thoughts watch arm failed (${path}): ${(err as Error).message}; voice loop will not see live pings`
     );
+  }
+}
+
+function ensureFileExists(path: string): void {
+  if (existsSync(path)) return;
+  try {
+    const dir = dirname(path);
+    if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+    writeFileSync(path, "", { encoding: "utf8", flag: "a" });
+    itLog.info(`inner-thoughts file created (empty seed) at ${path}`);
+  } catch (err) {
+    itLog.warn(`inner-thoughts file seed failed (${path}): ${(err as Error).message}`);
   }
 }
 
@@ -125,6 +145,7 @@ function parseAndStash(line: string): void {
     if (oldest !== undefined) state.seenIds.delete(oldest);
   }
   state.pending.push(parsed);
+  itLog.info(`received id=${parsed.id} source=${parsed.source}`);
 }
 
 function isInnerThoughtShape(value: unknown): value is InnerThought {

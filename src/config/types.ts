@@ -131,11 +131,12 @@ export interface Config {
     voice: string;
   };
 
-  // Voice-Rei temporary bridge — gated by voiceRei.enabled (VOICE_REI_ENABLED).
-  // Plan: docs/week_6/05_02_2026/PLANS/voice-rei-meepo-bridge/
+  // Streamer-Rei (formerly Voice-Rei) runtime surface — gated by voiceRei.enabled
+  // (STREAMER_REI_ENABLED, legacy alias VOICE_REI_ENABLED).
+  // Plan: docs/week_7/05_09_2026/PLANS/voice-rei-internal-monologue-bridge/
   voiceRei: {
     enabled: boolean;
-    /** Root directory containing voice-rei/; used to derive card/log/VMC paths. */
+    /** Root directory of the Streamer-Rei runtime surface (flat layout); used to derive card/log/VMC paths. */
     roomDir: string;
     cardPath: string;
     logDir: string;
@@ -151,7 +152,7 @@ export interface Config {
      * Whisper STT prompt used when voice_rei is the active persona. Whisper
      * biases toward "Ray" over "Rei" by default in English transcripts; a richer
      * sentence-style prompt is more effective than a single name. Override via
-     * VOICE_REI_STT_PROMPT.
+     * STREAMER_REI_STT_PROMPT (legacy alias: VOICE_REI_STT_PROMPT).
      */
     sttPrompt: string;
   };

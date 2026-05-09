@@ -10,7 +10,8 @@
  * Migration plan tree: docs/week_7/05_09_2026/PLANS/voice-rei-internal-monologue-bridge/
  */
 
-import { join, resolve } from "node:path";
+import { existsSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 
 import { getEnv, getEnvBool } from "../config/rawEnv.js";
 
@@ -56,17 +57,44 @@ export function isVoiceReiEnvEnabled(): boolean {
 
 /**
  * Root directory of the Streamer-Rei runtime surface (flat layout).
- * Primary: `STREAMER_REI_DIR`. Legacy: `VOICE_REI_ROOM_DIR` (note: the legacy
- * env pointed at the old nested-parent `rei-room/`; under the new flat
- * layout it should be repointed directly at `<...>/Streamer-Rei/`).
+ * Primary: `STREAMER_REI_DIR`.
+ *
+ * Legacy `VOICE_REI_ROOM_DIR` compatibility accepts three migration shapes:
+ * - already-repointed flat root: `G:/Rei-HQ/Streamer-Rei`
+ * - old nested parent before the move: `G:/Rei-HQ/rei-room` -> `.../voice-rei`
+ * - old nested parent after the move: `G:/Rei-HQ/rei-room` -> sibling `../Streamer-Rei`
  */
 export function resolveStreamerReiDir(): string | null {
-  const dir = envValueWithAliases(["STREAMER_REI_DIR", "VOICE_REI_ROOM_DIR"]);
-  return dir ? resolve(dir) : null;
+  const primary = getEnv("STREAMER_REI_DIR");
+  if (primary) return resolve(primary);
+
+  const legacy = getEnv("VOICE_REI_ROOM_DIR");
+  if (!legacy) return null;
+  warnLegacyEnvOnce("VOICE_REI_ROOM_DIR", "STREAMER_REI_DIR");
+  return resolveLegacyVoiceReiRoomDir(legacy);
 }
 
 /** Backwards-compat alias; existing callers may still import this name. */
 export const resolveVoiceReiRoomDir = resolveStreamerReiDir;
+
+function resolveLegacyVoiceReiRoomDir(rawDir: string): string {
+  const legacyDir = resolve(rawDir);
+  if (basename(legacyDir).toLowerCase() === "streamer-rei") {
+    return legacyDir;
+  }
+
+  const siblingStreamerDir = resolve(dirname(legacyDir), "Streamer-Rei");
+  if (existsSync(join(siblingStreamerDir, "rei-card.json"))) {
+    return siblingStreamerDir;
+  }
+
+  const nestedVoiceReiDir = resolve(legacyDir, "voice-rei");
+  if (existsSync(join(nestedVoiceReiDir, "rei-card.json"))) {
+    return nestedVoiceReiDir;
+  }
+
+  return legacyDir;
+}
 
 function resolveUnderStreamerReiDir(
   envNames: string[],

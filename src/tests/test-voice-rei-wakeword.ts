@@ -20,10 +20,10 @@ import { _resetVoiceReiCache } from "../personas/voiceRei.js";
 describe("voice_rei wakeword isolation", () => {
   beforeEach(() => {
     process.env.STREAMER_REI_ENABLED = "true";
-    // Point the loader at the canonical card. Pre-migration: G:/Rei-HQ/rei-room/voice-rei/.
-    // Post-migration: G:/Rei-HQ/Streamer-Rei/. The persona loads fallback if the path
-    // does not exist, which still satisfies the wakeword tests below (displayName: "Rei").
-    process.env.STREAMER_REI_CARD_PATH = "G:/Rei-HQ/rei-room/voice-rei/rei-card.json";
+    // Point the loader at the post-migration canonical card. The persona loads
+    // fallback if the path does not exist, which still satisfies the wakeword
+    // tests below (displayName: "Rei" + scope: "meta" come from FALLBACK_CARD).
+    process.env.STREAMER_REI_CARD_PATH = "G:/Rei-HQ/Streamer-Rei/rei-card.json";
     _resetVoiceReiCache();
   });
 
