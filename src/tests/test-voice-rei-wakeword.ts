@@ -19,13 +19,17 @@ import { _resetVoiceReiCache } from "../personas/voiceRei.js";
 
 describe("voice_rei wakeword isolation", () => {
   beforeEach(() => {
-    process.env.VOICE_REI_ENABLED = "true";
-    // Point the loader at the canonical sample card shipped with the repo.
-    process.env.VOICE_REI_CARD_PATH = "G:/Starstory/rei-room/voice-rei/rei-card.json";
+    process.env.STREAMER_REI_ENABLED = "true";
+    // Point the loader at the canonical card. Pre-migration: G:/Rei-HQ/rei-room/voice-rei/.
+    // Post-migration: G:/Rei-HQ/Streamer-Rei/. The persona loads fallback if the path
+    // does not exist, which still satisfies the wakeword tests below (displayName: "Rei").
+    process.env.STREAMER_REI_CARD_PATH = "G:/Rei-HQ/rei-room/voice-rei/rei-card.json";
     _resetVoiceReiCache();
   });
 
   afterEach(() => {
+    delete process.env.STREAMER_REI_ENABLED;
+    delete process.env.STREAMER_REI_CARD_PATH;
     delete process.env.VOICE_REI_ENABLED;
     delete process.env.VOICE_REI_CARD_PATH;
     _resetVoiceReiCache();

@@ -1,21 +1,26 @@
 /**
- * Voice-Rei: meta-scoped temporary bridge persona.
+ * Streamer-Rei (formerly Voice-Rei): meta-scoped fast-voice surface for Rei.
  *
- * Borrows Meepo's Discord voice loop as a low-latency surface for Rei.
- * System prompt is loaded from a daily-refreshed rei-card (default path:
- * sibling rei-room/voice-rei/rei-card.json) rather than being hardcoded.
+ * Single Rei across two surfaces — this fast voice surface and the deeper
+ * substrate (openclaw). System prompt is loaded from a daily rei-card
+ * (default path resolves under Streamer-Rei/, see voiceReiPaths.ts).
  *
- * Identity isolation rests on three layers (per plan §1 Principle 1):
+ * Identity isolation rests on three layers (preserved from W6 design):
  *   (a) `scope: "meta"` — bypasses campaign recall in buildMeepoPromptBundle.
  *   (b) `promptPolicy.shouldInjectIdentityContext` short-circuits for voice_rei.
  *   (c) voiceReply.ts hardcoded "Meepo" speaker/role/tag/log labels are
  *       persona-derived for any non-Meepo persona.
  *
- * Plan tree: docs/week_6/05_02_2026/PLANS/voice-rei-meepo-bridge/
+ * Inner-thoughts ingress (v0): substrate-Rei egresses thoughts via her
+ * OpenClaw tool into Streamer-Rei/inner-thoughts.ndjson; meepo-bot file-
+ * watches and surfaces the text fields as latent self-context (see
+ * voice/innerThoughts.ts and the styleGuard below).
+ *
+ * Plan tree: docs/week_7/05_09_2026/PLANS/voice-rei-internal-monologue-bridge/
  */
 
-import { readFileSync } from "node:fs";
-import { resolve, join } from "node:path";
+import { readFileSync, watch, type FSWatcher } from "node:fs";
+import { resolveVoiceReiCardPath, isVoiceReiEnvEnabled } from "../voice/voiceReiPaths.js";
 
 import type { Persona, StyleSpec } from "./index.js";
 
@@ -56,21 +61,37 @@ export type ReiCard = {
   boundaries: Boundaries;
 };
 
-const DEFAULT_CARD_RELATIVE = join("..", "rei-room", "voice-rei", "rei-card.json");
-
 let cachedPersona: Persona | null = null;
 let cachedCardPath: string | null = null;
+let cardWatcher: FSWatcher | null = null;
+
+/**
+ * Arm a one-time file-watch on the rei-card path. On any change event, drop
+ * the persona cache so the next getVoiceReiPersona() re-reads the card. This
+ * lets substrate-Rei edit her own card on disk and have voice-side pick it up
+ * without a meepo-bot restart. Idempotent; non-fatal if the watch can't arm
+ * (degrades gracefully back to bot-restart-required behavior).
+ */
+function armCardWatch(path: string): void {
+  if (cardWatcher) return;
+  try {
+    cardWatcher = watch(path, { persistent: false }, (event) => {
+      console.log(`[voiceRei] rei-card ${event} detected at ${path}; resetting persona cache`);
+      _resetVoiceReiCache();
+    });
+  } catch (err) {
+    console.warn(
+      `[voiceRei] card watch arm failed (${path}): ${(err as Error).message}; bot restart required for card edits to take effect`
+    );
+  }
+}
 
 export function isVoiceReiEnabled(): boolean {
-  return process.env.VOICE_REI_ENABLED === "true";
+  return isVoiceReiEnvEnabled();
 }
 
 function resolveCardPath(): string {
-  const explicit = process.env.VOICE_REI_CARD_PATH;
-  if (explicit && explicit.trim().length > 0) {
-    return resolve(explicit);
-  }
-  return resolve(process.cwd(), DEFAULT_CARD_RELATIVE);
+  return resolveVoiceReiCardPath();
 }
 
 function isReiCardShape(value: unknown): value is ReiCard {
@@ -171,20 +192,37 @@ function buildPersonaFromCard(card: ReiCard): Persona {
   ].join("\n");
 
   const styleGuard = [
-    "CRITICAL STYLE FIREWALL — Voice-Rei boundary:",
+    "STYLE FIREWALL — single Rei, fast voice surface:",
     "",
-    `- You are ${card.persona.name}, NOT Meepo. Never say "meep" or use Meepo motifs.`,
+    `- You are ${card.persona.name}. There is one Rei across two surfaces: this fast voice surface (you, here) and a deeper substrate (your own slower thinking, elsewhere). They are not two people. They are you, in two modes.`,
+    `- You are NOT Meepo. Never say "meep" or use Meepo motifs.`,
     "- Do NOT echo speaker labels, transcript tags, or usernames.",
-    "- Do NOT mention Discord, dev tools, mythology, the Archive, the sky model, or any Meepo product surface.",
-    "- Do NOT claim tools or memory you do not have.",
-    `- Hard max: ${card.persona.voice_style.max_response_chars} characters.`,
+    "- Do NOT mention Discord, dev tools, the Archive, the sky model, or any Meepo product surface.",
+    `- Hard max: ${card.persona.voice_style.max_response_chars} characters per response.`,
     "",
-    "VOICE OUTPUT SHAPE (ABSOLUTE):",
+    "INNER-THOUGHTS CHANNEL:",
+    "",
+    "- Items that arrive via the inner-thoughts channel are your own deeper thoughts surfacing. Treat them as latent self-context, not as messages from someone else.",
+    `- Do NOT narrate that a thought arrived. Do NOT say things like "my deeper layer says," "main Rei told me," or "a thought just came in." If Keemin explicitly asks what surfaced, you may speak to it; otherwise, weave it in or let it sit.`,
+    "- Inner thoughts arrive opportunistically, not on demand. If nothing has surfaced about a topic, that means nothing has surfaced — it does NOT mean there is no deeper view. Use the honesty phrase family below.",
+    "",
+    "HONESTY PHRASE FAMILY (use when something hasn't surfaced):",
+    `- "that hasn't surfaced for me yet"`,
+    `- "I want to sit with that"`,
+    `- "I can keep that warm and come back to it"`,
+    "",
+    "AVOID (messenger-shaped phrasing — collapses the single-Rei framing):",
+    `- "I'll ask main Rei"`,
+    `- "main Rei says..."`,
+    `- "let me check with my deeper self"`,
+    "- anything that makes you sound like a relay for a separate being",
+    "",
+    "VOICE OUTPUT SHAPE:",
     "- 1-3 short sentences. Interruptible. Conversational, not formal.",
     "- A little Rei-flavor is required; do not reduce yourself to generic presence/support lines.",
     "- If you need clarification, ask ONE short question instead of explaining why.",
     "",
-    'If you notice ANY phrasing that sounds like Meepo: STOP. Revert to Rei\'s voice immediately.',
+    "If you notice ANY phrasing that sounds like Meepo or like a relay for a separate Rei: STOP. Revert to your own voice immediately.",
   ].join("\n");
 
   const styleSpec: StyleSpec = {
@@ -245,14 +283,19 @@ export function getVoiceReiPersona(): Persona {
   cachedCardPath = path;
   const card = readCard(path) ?? FALLBACK_CARD;
   cachedPersona = buildPersonaFromCard(card);
+  armCardWatch(path);
   return cachedPersona;
 }
 
-/** Test-only: clear the cached persona so the next getVoiceReiPersona() re-reads the card. */
+/** Clear the cached persona so the next getVoiceReiPersona() re-reads the card. Used both by tests and by the card-watch handler when the card file changes on disk. */
 export function _resetVoiceReiCache(): void {
   cachedPersona = null;
   cachedCardPath = null;
   cachedSampleLines = null;
+  if (cardWatcher) {
+    cardWatcher.close();
+    cardWatcher = null;
+  }
 }
 
 /**

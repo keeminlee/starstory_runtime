@@ -135,8 +135,13 @@ export interface Config {
   // Plan: docs/week_6/05_02_2026/PLANS/voice-rei-meepo-bridge/
   voiceRei: {
     enabled: boolean;
+    /** Root directory containing voice-rei/; used to derive card/log/VMC paths. */
+    roomDir: string;
     cardPath: string;
     logDir: string;
+    speakingStateFile: string;
+    /** NDJSON ingress file appended-to by substrate-Rei's egress tool; meepo-bot file-watches and surfaces text fields as latent self-context. */
+    innerThoughtsPath: string;
     ttsVoice: string;
     /** Per-persona TTS routing. Default "openai" preserves current behavior. */
     ttsProvider: "openai" | "elevenlabs";
