@@ -50,7 +50,7 @@ import { buildTranscript } from "../ledger/transcripts.js";
 import { cfg } from "../config/env.js";
 import { getEnv } from "../config/rawEnv.js";
 import { resolveVoiceReiSpeakingStatePath } from "./voiceReiPaths.js";
-import { consumePendingInnerThoughts, startInnerThoughtsWatch } from "./innerThoughts.js";
+import { consumePendingInnerThoughts, innerThoughtsStatus, startInnerThoughtsWatch } from "./innerThoughts.js";
 import {
   getOrCreateTraceId,
   runWithObservabilityContext,
@@ -507,8 +507,14 @@ export async function respondToVoiceUtterance(
       // Idempotent — first voice_rei utterance arms the file-watch on the
       // inner-thoughts NDJSON; subsequent utterances drain whatever has
       // accumulated since the last voice turn.
-      startInnerThoughtsWatch();
+      await startInnerThoughtsWatch();
       const innerThoughts = consumePendingInnerThoughts();
+      // Legibility: log armed state + drained count (never thought text) so a
+      // silent non-arm or zero-pickup is loud instead of failing invisibly.
+      const itStatus = innerThoughtsStatus();
+      voiceReplyLog.info(
+        `inner-thoughts status: armed=${itStatus.armed} path=${itStatus.path ?? "(none)"} drained=${innerThoughts.length}`
+      );
       if (innerThoughts.length > 0) {
         promptBundle.system = promptBundle.system + "\n\n" + innerThoughts.join("\n\n");
       }

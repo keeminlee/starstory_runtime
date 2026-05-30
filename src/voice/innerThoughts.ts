@@ -57,7 +57,7 @@ const state: State = {
  * down. No-op if no path configured. Never throws — voice loop must not fail
  * because the inner-thoughts surface is unreachable.
  */
-export function startInnerThoughtsWatch(): void {
+export async function startInnerThoughtsWatch(): Promise<void> {
   if (state.watcher) return;
   const path = cfg.voiceRei.innerThoughtsPath;
   if (!path) {
@@ -73,7 +73,11 @@ export function startInnerThoughtsWatch(): void {
   // appends, so an empty seed is a no-op.
   ensureFileExists(path);
 
-  void readNewSinceCursor(path);
+  // Await the initial read so a thought already on disk at arm time (the
+  // bot-was-down case) is in `pending` before the first voice_rei turn drains.
+  // Without the await, consumePendingInnerThoughts() runs the same tick and
+  // misses it — the arm-turn race that hid the bridge until 2026-05-30.
+  await readNewSinceCursor(path);
   try {
     state.watcher = watch(path, { persistent: false }, (event) => {
       itLog.debug(`inner-thoughts ${event} event; re-reading`);
@@ -169,6 +173,20 @@ export function consumePendingInnerThoughts(): string[] {
   const texts = state.pending.map((thought) => thought.text);
   state.pending = [];
   return texts;
+}
+
+/**
+ * Runtime status for legibility logging on a voice_rei turn: armed state, watched
+ * path, and counts. Deliberately excludes thought text — safe to log. Lets a
+ * silent non-arm or zero-drain surface loudly instead of failing invisibly.
+ */
+export function innerThoughtsStatus(): { armed: boolean; path: string | null; seenIdCount: number; pendingCount: number } {
+  return {
+    armed: state.watcher !== null,
+    path: state.watchedPath,
+    seenIdCount: state.seenIds.size,
+    pendingCount: state.pending.length,
+  };
 }
 
 /** Test-only: clear all in-memory state so tests can exercise re-arming. */
