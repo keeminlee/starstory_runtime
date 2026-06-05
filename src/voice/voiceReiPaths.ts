@@ -60,7 +60,7 @@ export function isVoiceReiEnvEnabled(): boolean {
  * Primary: `STREAMER_REI_DIR`.
  *
  * Legacy `VOICE_REI_ROOM_DIR` compatibility accepts three migration shapes:
- * - already-repointed flat root: `G:/Rei-HQ/Streamer-Rei`
+ * - already-repointed flat root: `G:/Streamer-Rei`
  * - old nested parent before the move: `G:/Rei-HQ/rei-room` -> `.../voice-rei`
  * - old nested parent after the move: `G:/Rei-HQ/rei-room` -> sibling `../Streamer-Rei`
  */

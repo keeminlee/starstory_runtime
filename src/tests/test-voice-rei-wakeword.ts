@@ -23,7 +23,7 @@ describe("voice_rei wakeword isolation", () => {
     // Point the loader at the post-migration canonical card. The persona loads
     // fallback if the path does not exist, which still satisfies the wakeword
     // tests below (displayName: "Rei" + scope: "meta" come from FALLBACK_CARD).
-    process.env.STREAMER_REI_CARD_PATH = "G:/Rei-HQ/Streamer-Rei/rei-card.json";
+    process.env.STREAMER_REI_CARD_PATH = "G:/Streamer-Rei/rei-card.json";
     _resetVoiceReiCache();
   });
 
