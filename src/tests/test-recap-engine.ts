@@ -393,8 +393,8 @@ test("base hash mismatch triggers base regeneration", async () => {
   expect(callsAfterSecond - callsAfterFirst).toBeGreaterThanOrEqual(2);
 });
 
-test("final overwrite semantics keep one recap_final row (most recent style)", async () => {
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "meepo-recap-single-final-"));
+test("final recap artifacts preserve separate rows per strategy", async () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "meepo-recap-strategy-final-"));
   tempDirs.push(tempDir);
   configureHermeticEnv(tempDir);
   vi.resetModules();
@@ -404,8 +404,8 @@ test("final overwrite semantics keep one recap_final row (most recent style)", a
   const { generateSessionRecap } = await import("../sessions/recapEngine.js");
   const { resolveCampaignSlug } = await import("../campaign/guildConfig.js");
 
-  const guildId = "guild-recap-single-final";
-  const sessionId = "session-recap-single-final";
+  const guildId = "guild-recap-strategy-final";
+  const sessionId = "session-recap-strategy-final";
   await seedSessionFixture(guildId, sessionId);
 
   await generateSessionRecap(
@@ -418,9 +418,19 @@ test("final overwrite semantics keep one recap_final row (most recent style)", a
     { callLlm: async () => "concise-output" }
   );
 
-  const recapFinal = getSessionArtifact(guildId, sessionId, "recap_final");
-  expect(recapFinal).toBeTruthy();
-  expect(recapFinal?.strategy).toBe("concise");
+  const latestRecapFinal = getSessionArtifact(guildId, sessionId, "recap_final");
+  expect(latestRecapFinal).toBeTruthy();
+  expect(latestRecapFinal?.strategy).toBe("concise");
+
+  const balancedRecapFinal = getSessionArtifact(guildId, sessionId, "recap_final", "balanced");
+  expect(balancedRecapFinal).toBeTruthy();
+  expect(balancedRecapFinal?.strategy).toBe("balanced");
+  expect(balancedRecapFinal?.content_text).toBe("balanced-output");
+
+  const conciseRecapFinal = getSessionArtifact(guildId, sessionId, "recap_final", "concise");
+  expect(conciseRecapFinal).toBeTruthy();
+  expect(conciseRecapFinal?.strategy).toBe("concise");
+  expect(conciseRecapFinal?.content_text).toBe("concise-output");
 
   const db = getDbForCampaign(resolveCampaignSlug({ guildId }));
   const countRow = db
@@ -433,7 +443,7 @@ test("final overwrite semantics keep one recap_final row (most recent style)", a
     )
     .get(sessionId) as { c: number };
 
-  expect(countRow.c).toBe(1);
+  expect(countRow.c).toBe(2);
 });
 
 test("recap path preserves anthropic guild provider context even when env default is openai", async () => {

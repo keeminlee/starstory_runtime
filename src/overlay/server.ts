@@ -42,9 +42,6 @@ export function getOverlayActiveGuild(): string | null {
   return null;
 }
 
-// In-memory broadcast queue (buffer messages if no active connections)
-const activeBroadcasters = new Set<WebSocket>();
-
 /**
  * Build token configuration from registry
  * Returns {order: [...], tokens: {...}} structure
@@ -180,8 +177,6 @@ function setupWebSocket() {
   });
 
   wss.on('connection', (ws: WebSocket) => {
-    activeBroadcasters.add(ws);
-
     // Send current speaking and presence state to new client
     const currentSpeakingState = getSpeakingState();
     const currentPresenceState = getPresenceState();
@@ -194,7 +189,6 @@ function setupWebSocket() {
 
     ws.on('close', () => {
       overlayLog.debug('WebSocket client disconnected');
-      activeBroadcasters.delete(ws);
     });
 
     ws.on('error', (error) => {

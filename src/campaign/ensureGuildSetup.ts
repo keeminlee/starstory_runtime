@@ -148,16 +148,11 @@ export async function ensureGuildSetup(args: {
     }
   }
 
-  const hasSafeElevatedPolicy = true;
-  if (!hasSafeElevatedPolicy) {
-    errors.push("No elevated auth policy configured");
-  }
-
   if (!hasCampaignSlug) {
     errors.push("Campaign slug missing");
   }
 
-  const requiredChecksPass = canSend && hasSafeElevatedPolicy && hasCampaignSlug;
+  const requiredChecksPass = canSend && hasCampaignSlug;
   const previousSetupVersion = getGuildSetupVersion(args.guildId);
   let setupVersionChanged = false;
   if (requiredChecksPass && (previousSetupVersion ?? 0) < 1) {
