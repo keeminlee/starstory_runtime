@@ -21,9 +21,11 @@ const listSessionsForAutocompleteMock = vi.hoisted(() =>
 
 vi.mock("../config/env.js", () => ({
   cfg: {
-    logging: { level: "warn", scopes: [], format: "pretty" },
+    logging: { level: "warn", scopes: [], format: "pretty", debugLatch: false },
     access: accessState,
     discord: discordState,
+    overlay: { port: 7777, extraTokens: [] },
+    voice: { debug: false },
   },
 }));
 
