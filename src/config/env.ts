@@ -3,6 +3,7 @@ import path from "node:path";
 import type { BargeInMode, Config, LlmProvider, LogFormat, LogLevel, MeepoMode, OverlayExtraToken, SttProvider, TtsProvider } from "./types.js";
 import { emitEnvStartupDiagnostics, initializeEnvPolicy } from "./envPolicy.js";
 import { redactConfigSnapshot } from "./redact.js";
+import * as voiceReiPaths from "../voice/voiceReiPaths.js";
 
 const envPolicy = initializeEnvPolicy();
 
@@ -276,16 +277,23 @@ export function loadConfig(): Config {
       voice: opt("TTS_VOICE") ?? "alloy",
     },
 
-    // Voice-Rei temporary bridge — gated by VOICE_REI_ENABLED.
-    // Plan: docs/week_6/05_02_2026/PLANS/voice-rei-meepo-bridge/
+    // Streamer-Rei (formerly Voice-Rei) runtime surface.
+    // Path/env resolution centralized in src/voice/voiceReiPaths.ts so this
+    // block delegates rather than duplicating the alias-handling logic. New env
+    // vars use the STREAMER_REI_* prefix; legacy VOICE_REI_* aliases still work
+    // and emit a one-time deprecation warning.
+    // Plan: docs/week_7/05_09_2026/PLANS/voice-rei-internal-monologue-bridge/
     voiceRei: {
-      enabled: optBool("VOICE_REI_ENABLED", false),
-      cardPath: opt("VOICE_REI_CARD_PATH") ?? "",
-      logDir: opt("VOICE_REI_LOG_DIR") ?? "",
-      ttsVoice: opt("VOICE_REI_TTS_VOICE") ?? "shimmer",
-      ttsProvider: (opt("VOICE_REI_TTS_PROVIDER") === "elevenlabs" ? "elevenlabs" : "openai"),
-      elevenlabsVoiceId: opt("VOICE_REI_ELEVENLABS_VOICE_ID") ?? "",
-      sttPrompt: opt("VOICE_REI_STT_PROMPT") ?? "Rei. Hey Rei. Talking to Rei, not Ray. Rei, are you there? Rei?",
+      enabled: voiceReiPaths.isVoiceReiEnvEnabled(),
+      roomDir: voiceReiPaths.resolveStreamerReiDir() ?? "",
+      cardPath: voiceReiPaths.resolveVoiceReiCardPath(),
+      logDir: voiceReiPaths.resolveVoiceReiLogDir(),
+      speakingStateFile: voiceReiPaths.resolveVoiceReiSpeakingStatePath(),
+      innerThoughtsPath: voiceReiPaths.resolveStreamerReiInnerThoughtsPath(),
+      ttsVoice: optAny(["STREAMER_REI_TTS_VOICE", "VOICE_REI_TTS_VOICE"]) ?? "shimmer",
+      ttsProvider: (optAny(["STREAMER_REI_TTS_PROVIDER", "VOICE_REI_TTS_PROVIDER"]) === "elevenlabs" ? "elevenlabs" : "openai") as "openai" | "elevenlabs",
+      elevenlabsVoiceId: optAny(["STREAMER_REI_ELEVENLABS_VOICE_ID", "VOICE_REI_ELEVENLABS_VOICE_ID"]) ?? "",
+      sttPrompt: optAny(["STREAMER_REI_STT_PROMPT", "VOICE_REI_STT_PROMPT"]) ?? "Rei. Hey Rei. Talking to Rei, not Ray. Rei, are you there? Rei?",
     },
 
     // ElevenLabs TTS — only consumed by Voice-Rei when voiceRei.ttsProvider === "elevenlabs".
