@@ -11,7 +11,7 @@
  *   - Invalid JSON / shape mismatch falls back rather than throwing.
  */
 
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -30,6 +30,8 @@ beforeEach(() => {
 afterEach(() => {
   delete process.env.VOICE_REI_ENABLED;
   delete process.env.VOICE_REI_CARD_PATH;
+  delete process.env.VOICE_REI_ROOM_DIR;
+  delete process.env.STREAMER_REI_DIR;
   _resetVoiceReiCache();
   rmSync(tempDir, { recursive: true, force: true });
 });
@@ -71,6 +73,67 @@ describe("voice_rei rei-card loader", () => {
     expect(persona.scope).toBe("meta");
     expect(persona.identity).toContain("Rei");
     expect(persona.systemGuardrails).toContain("temporary voice bridge");
+  });
+
+  test("STREAMER_REI_DIR derives the rei-card path (flat layout)", () => {
+    // Post-migration: card lives directly under the Streamer-Rei dir, not under voice-rei/.
+    const streamerDir = join(tempDir, "Streamer-Rei");
+    mkdirSync(streamerDir, { recursive: true });
+    writeFileSync(join(streamerDir, "rei-card.json"), JSON.stringify(validCard), "utf8");
+
+    process.env.STREAMER_REI_DIR = streamerDir;
+    const persona = getVoiceReiPersona();
+
+    expect(persona.id).toBe("voice_rei");
+    expect(persona.displayName).toBe("Rei");
+    // Asserting content unique to the temp card (NOT in FALLBACK_CARD) so
+    // the test fails on a silent fallback rather than passing a false positive.
+    expect(persona.identity).toContain("Precise, warm, grounded.");
+
+    delete process.env.STREAMER_REI_DIR;
+  });
+
+  test("VOICE_REI_ROOM_DIR alias resolves to flat layout (deprecation warned)", () => {
+    // Post-migration legacy alias: operators must repoint VOICE_REI_ROOM_DIR
+    // at the new flat Streamer-Rei root (not the old rei-room parent).
+    const streamerDir = join(tempDir, "Streamer-Rei-via-legacy");
+    mkdirSync(streamerDir, { recursive: true });
+    writeFileSync(join(streamerDir, "rei-card.json"), JSON.stringify(validCard), "utf8");
+
+    process.env.VOICE_REI_ROOM_DIR = streamerDir;
+    const persona = getVoiceReiPersona();
+
+    expect(persona.id).toBe("voice_rei");
+    expect(persona.displayName).toBe("Rei");
+    expect(persona.identity).toContain("Precise, warm, grounded.");
+  });
+
+  test("VOICE_REI_ROOM_DIR alias accepts old pre-move nested rei-room parent", () => {
+    const roomDir = join(tempDir, "rei-room");
+    const voiceReiDir = join(roomDir, "voice-rei");
+    mkdirSync(voiceReiDir, { recursive: true });
+    writeFileSync(join(voiceReiDir, "rei-card.json"), JSON.stringify(validCard), "utf8");
+
+    process.env.VOICE_REI_ROOM_DIR = roomDir;
+    const persona = getVoiceReiPersona();
+
+    expect(persona.id).toBe("voice_rei");
+    expect(persona.identity).toContain("Precise, warm, grounded.");
+  });
+
+  test("VOICE_REI_ROOM_DIR alias bridges old rei-room parent to sibling Streamer-Rei after move", () => {
+    const hqDir = join(tempDir, "Rei-HQ");
+    const roomDir = join(hqDir, "rei-room");
+    const streamerDir = join(hqDir, "Streamer-Rei");
+    mkdirSync(roomDir, { recursive: true });
+    mkdirSync(streamerDir, { recursive: true });
+    writeFileSync(join(streamerDir, "rei-card.json"), JSON.stringify(validCard), "utf8");
+
+    process.env.VOICE_REI_ROOM_DIR = roomDir;
+    const persona = getVoiceReiPersona();
+
+    expect(persona.id).toBe("voice_rei");
+    expect(persona.identity).toContain("Precise, warm, grounded.");
   });
 
   test("styleGuard does not contain Meepo motifs", () => {

@@ -43,11 +43,14 @@ import { getDbForCampaign } from "../db.js";
 import { resolveCampaignSlug } from "../campaign/guildConfig.js";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname } from "node:path";
 import { incrementLatchTurn } from "../latch/latch.js";
 import { recordMeepoInteraction, trimToSnippet, classifyTrigger } from "../ledger/meepoInteractions.js";
 import { buildTranscript } from "../ledger/transcripts.js";
 import { cfg } from "../config/env.js";
+import { getEnv } from "../config/rawEnv.js";
+import { resolveVoiceReiSpeakingStatePath } from "./voiceReiPaths.js";
+import { consumePendingInnerThoughts, innerThoughtsStatus, startInnerThoughtsWatch } from "./innerThoughts.js";
 import {
   getOrCreateTraceId,
   runWithObservabilityContext,
@@ -128,9 +131,9 @@ async function sendDegradedVoiceTextReply(args: {
  * animation while Voice-Rei TTS is being heard. Best-effort, atomic
  * (temp+rename), gated to persona.id === "voice_rei" at the call site.
  *
- * Default path resolves relative to meepo-bot's cwd:
- *   <cwd>/../rei-room/voice-rei/vmc/speaking_state.json
- * Override via VOICE_REI_SPEAKING_STATE_FILE env var.
+ * Default path resolves from STREAMER_REI_DIR (legacy alias VOICE_REI_ROOM_DIR):
+ *   <STREAMER_REI_DIR>/vmc/speaking_state.json
+ * Override via STREAMER_REI_SPEAKING_STATE_FILE (legacy: VOICE_REI_SPEAKING_STATE_FILE).
  *
  * Schema is locked at version "1" per `speaking_state.schema.json` (consensus C1).
  * Driver hard-fails on unknown major version, so any payload-shape change here
@@ -138,9 +141,7 @@ async function sendDegradedVoiceTextReply(args: {
  *
  * Plan: docs/week_6/05_02_2026/PLANS/rei-vrm-vmc-idle-talk-animation/4_voice-bridge-integration/
  */
-const VOICE_REI_SPEAKING_STATE_PATH: string =
-  process.env.VOICE_REI_SPEAKING_STATE_FILE
-  || resolve(process.cwd(), join("..", "rei-room", "voice-rei", "vmc", "speaking_state.json"));
+const VOICE_REI_SPEAKING_STATE_PATH: string = resolveVoiceReiSpeakingStatePath();
 
 let _voiceReiSpeakingFlagWarned = false;
 
@@ -155,7 +156,7 @@ type LipsyncMode = "binary" | "amplitude" | "viseme";
 let _voiceReiUnknownLipsyncModeWarned: Record<string, boolean> = {};
 
 function getLipsyncMode(): LipsyncMode {
-  const raw = (process.env.VOICE_REI_LIPSYNC_MODE || "").trim().toLowerCase();
+  const raw = (getEnv("VOICE_REI_LIPSYNC_MODE") ?? "").toLowerCase();
   if (raw === "binary" || raw === "amplitude" || raw === "viseme") {
     return raw;
   }
@@ -494,6 +495,30 @@ export async function respondToVoiceUtterance(
       persona,
       meepo_persona_seed: active.persona_seed,
     });
+
+    // Streamer-Rei inner-thoughts injection: drain any pending thoughts from
+    // substrate-Rei's egress channel and append them as latent self-context to
+    // the system prompt. Voice-Rei only — channel-as-type per the v0 design;
+    // her persona prompt (styleGuard) teaches her that channel arrivals are
+    // her own deeper thoughts surfacing. No per-ping wrapper, no metadata
+    // leakage into the prompt.
+    // Plan: docs/week_7/05_09_2026/PLANS/voice-rei-internal-monologue-bridge/
+    if (persona.id === "voice_rei") {
+      // Idempotent — first voice_rei utterance arms the file-watch on the
+      // inner-thoughts NDJSON; subsequent utterances drain whatever has
+      // accumulated since the last voice turn.
+      await startInnerThoughtsWatch();
+      const innerThoughts = consumePendingInnerThoughts();
+      // Legibility: log armed state + drained count (never thought text) so a
+      // silent non-arm or zero-pickup is loud instead of failing invisibly.
+      const itStatus = innerThoughtsStatus();
+      voiceReplyLog.info(
+        `inner-thoughts status: armed=${itStatus.armed} path=${itStatus.path ?? "(none)"} drained=${innerThoughts.length}`
+      );
+      if (innerThoughts.length > 0) {
+        promptBundle.system = promptBundle.system + "\n\n" + innerThoughts.join("\n\n");
+      }
+    }
 
     const memoryRefCount =
       (promptBundle.retrieval?.core_memories.length ?? 0)

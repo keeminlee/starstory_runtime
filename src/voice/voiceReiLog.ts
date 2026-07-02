@@ -5,8 +5,8 @@
  * Rei can catch up on what happened during voice sessions. Captures beats —
  * not full transcripts (audio is large; raw transcripts live elsewhere).
  *
- * Default destination: <repo-root>/../rei-room/voice-rei/log/YYYY-MM-DD.md.
- * Override via VOICE_REI_LOG_DIR env var (resolved by cfg.voiceRei.logDir).
+ * Default destination: <STREAMER_REI_DIR>/log/YYYY-MM-DD.md (legacy: <VOICE_REI_ROOM_DIR>/voice-rei/log/...).
+ * Override via STREAMER_REI_LOG_DIR (legacy alias: VOICE_REI_LOG_DIR).
  *
  * Graceful failure: missing directory or unwritable path => warn and continue.
  * Voice flow must never crash because the log could not be written.
@@ -15,10 +15,10 @@
  */
 
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 
-import { cfg } from "../config/env.js";
 import { log } from "../utils/logger.js";
+import { resolveVoiceReiLogDir } from "./voiceReiPaths.js";
 
 const reiLog = log.withScope("voice-rei-log");
 
@@ -42,16 +42,10 @@ export type VoiceReiLogEntry = {
   type?: VoiceReiLogEntryType;
 };
 
-const DEFAULT_LOG_DIR_RELATIVE = join("..", "rei-room", "voice-rei", "log");
-
 let warnedMissingDir = false;
 
 function resolveLogDir(): string {
-  const explicit = cfg.voiceRei.logDir;
-  if (explicit && explicit.trim().length > 0) {
-    return resolve(explicit);
-  }
-  return resolve(process.cwd(), DEFAULT_LOG_DIR_RELATIVE);
+  return resolveVoiceReiLogDir();
 }
 
 function todayDateStamp(now: Date = new Date()): string {
