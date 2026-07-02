@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { cfg } from "../config/env.js";
 import { resolveDefaultLlmModel, resolveRuntimeLlmProvider } from "../config/providerSelection.js";
+import type { LlmProvider } from "../config/types.js";
 import { chat } from "../llm/client.js";
 import { buildTranscript } from "../ledger/transcripts.js";
 import type { TranscriptEntry } from "../ledger/transcripts.js";
@@ -65,7 +66,7 @@ export type RecapResult = {
   strategy: RecapStrategy;
   engine: "megameecap";
   strategyVersion: string;
-  llmProvider: "openai" | "anthropic" | "google" | null;
+  llmProvider: LlmProvider | null;
   llmModel: string | null;
   baseVersion: string;
   finalVersion: string;
@@ -108,7 +109,7 @@ export type FinalFromBaseResult = {
   finalStyle: RecapStrategy;
   sourceHash: string;
   finalVersion: string;
-  llmProvider: "openai" | "anthropic" | "google" | null;
+  llmProvider: LlmProvider | null;
   llmModel: string | null;
   outputPathMd: string;
   outputPathMetaJson: string;
@@ -133,7 +134,7 @@ function detectModelProviderFamily(model: string): "openai" | "anthropic" | "goo
 }
 
 export function assertModelMatchesProvider(
-  provider: "openai" | "anthropic" | "google",
+  provider: LlmProvider,
   model: string,
   context: {
     guild_id: string;
@@ -142,7 +143,13 @@ export function assertModelMatchesProvider(
   }
 ): void {
   const detectedFamily = detectModelProviderFamily(model);
-  if (!detectedFamily || detectedFamily === provider) {
+  if (!detectedFamily) {
+    return;
+  }
+  // openai-codex serves OpenAI models with subscription auth; same family as "openai".
+  const providerFamily: "openai" | "anthropic" | "google" =
+    provider === "openai-codex" ? "openai" : provider;
+  if (detectedFamily === providerFamily) {
     return;
   }
 

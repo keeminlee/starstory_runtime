@@ -84,6 +84,8 @@ Browser Client (overlay/overlay.html)
 OVERLAY_PORT=7777                       # HTTP + WebSocket server port
 OVERLAY_VOICE_CHANNEL_ID=<channel_id>   # Voice channel used for presence tracking
 DM_ROLE_ID=<role_id>                    # Optional: Discord role for DM token
+OVERLAY_EXTRA_TOKENS=<id>|Rei|/static/tokens/rei.png  # Optional extra bot/NPC tokens
+VOICE_STT_IGNORE_BOTS=true              # Show bot speakers on overlay without STT loops
 ```
 
 ### 2. Registry Setup
@@ -107,6 +109,7 @@ characters:
 - Examples:
   - "Jamison" → `jamison.png`
   - "Old Xoblob" → `old_xoblob.png`
+  - Rei bot token → `rei.png` with `OVERLAY_EXTRA_TOKENS=<rei_bot_user_id>|Rei|/static/tokens/rei.png`
   - "Meepo" → `meepo.png` (always auto-included)
 - Recommended: 512x512px transparent PNGs
 
@@ -172,6 +175,7 @@ if (oldState.channelId === OVERLAY_VOICE_CHANNEL_ID) {
    - Triggered on PCM packets with amplitude >-40dB
    - First packet → emit `speaking=true`
    - 150ms silence threshold → emit `speaking=false` (debounced 400ms)
+   - Bot users are shown via speaking start/end events and skipped by STT when `VOICE_STT_IGNORE_BOTS=true`
 
 2. **Speaker (TTS output):** Meepo's text-to-speech
    - Tracked via refcount guard (increment on queue, decrement on finish)

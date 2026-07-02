@@ -313,6 +313,7 @@ export function getSessionArtifact(
             WHERE s.guild_id = ?
               AND sa.session_id = ?
               AND sa.artifact_type = ?
+            ORDER BY sa.created_at_ms DESC
             LIMIT 1
             `
           )
@@ -394,6 +395,7 @@ export function getSessionArtifactMap(
           .all(guildId, artifactType, normalizeArtifactStrategy(strategy), ...sessionIds) as SessionArtifact[]);
 
   for (const row of rows) {
+    if (out.has(row.session_id)) continue;
     out.set(row.session_id, row);
   }
 
@@ -436,7 +438,7 @@ export function upsertSessionArtifact(args: {
       file_path,
       size_bytes
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(session_id, artifact_type)
+    ON CONFLICT(session_id, artifact_type, strategy)
     DO UPDATE SET
       created_at_ms = excluded.created_at_ms,
       engine = excluded.engine,
@@ -463,7 +465,7 @@ export function upsertSessionArtifact(args: {
     args.sizeBytes ?? null
   );
 
-  const row = getSessionArtifact(args.guildId, args.sessionId, args.artifactType, undefined, args.campaignSlug);
+  const row = getSessionArtifact(args.guildId, args.sessionId, args.artifactType, strategyKey, args.campaignSlug);
   if (!row) {
     throw new Error(`Failed to upsert session artifact: ${args.sessionId}/${args.artifactType}`);
   }
@@ -487,12 +489,9 @@ export function getIngestedSessions(guildId?: string, limit?: number): Session[]
     return [];
   }
   const { db } = getSessionDbForGuild(guildId);
-  
-  let query = "SELECT * FROM sessions WHERE source = 'ingest-media' ORDER BY created_at_ms DESC";
-  const params: any[] = [];
 
-  query = "SELECT * FROM sessions WHERE source = 'ingest-media' AND guild_id = ? ORDER BY created_at_ms DESC";
-  params.push(guildId);
+  const params: any[] = [guildId];
+  let query = "SELECT * FROM sessions WHERE source = 'ingest-media' AND guild_id = ? ORDER BY created_at_ms DESC";
 
   if (limit) {
     query += ` LIMIT ${limit}`;

@@ -2,6 +2,7 @@ import { joinVoice } from "../../voice/connection.js";
 import { speakInGuild } from "../../voice/speaker.js";
 import { getVoiceState, setVoiceState } from "../../voice/state.js";
 import { getTtsProvider } from "../../voice/tts/provider.js";
+import { overlayEmitPresence } from "../../overlay/server.js";
 import type { ActionSpec } from "../../scripts/awakening/_schema.js";
 import type { GuildOnboardingState } from "../../ledger/awakeningStateRepo.js";
 import type { AwakeningActionErrorCode } from "./index.js";
@@ -86,6 +87,7 @@ export async function executeJoinVoiceAndSpeakAction(args: {
         connectedAt: Date.now(),
       });
     }
+    overlayEmitPresence("meepo", true);
   } catch {
     await postFallbackLine(args.interaction, fallbackLine);
     return { ok: false, code: "VOICE_JOIN_FAILED" };

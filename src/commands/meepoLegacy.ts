@@ -238,7 +238,7 @@ export const meepo = {
         .addSubcommand((sub) =>
       sub
         .setName("persona-set")
-        .setDescription("[DM-only] Switch persona (meta, diegetic, rei, xoblob). Campaign needs active session.")
+        .setDescription("[DM-only] Switch persona (meta, diegetic, rei, xoblob, voice_rei). Campaign needs active session.")
         .addStringOption((opt) =>
           opt
             .setName("persona")
@@ -247,8 +247,9 @@ export const meepo = {
             .addChoices(
               { name: "Meta (companion mode)", value: "meta_meepo" },
               { name: "Diegetic (in-character Meepo)", value: "diegetic_meepo" },
-              { name: "Rei", value: "rei" },
-              { name: "Xoblob (echo)", value: "xoblob" }
+              { name: "Rei (campaign archivist)", value: "rei" },
+              { name: "Xoblob (echo)", value: "xoblob" },
+              { name: "Voice-Rei (temp bridge — needs VOICE_REI_ENABLED + lab mode)", value: "voice_rei" }
             )
         )
     )
@@ -1030,6 +1031,7 @@ export const meepo = {
       const currentState = getVoiceState(guildId);
       if (currentState) {
         if (currentState.channelId === userVoiceChannel.id) {
+          overlayEmitPresence("meepo", true);
           await interaction.reply({
             content: "Meep! Meepo is already here with you!",
             ephemeral: true,

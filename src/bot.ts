@@ -3,7 +3,7 @@ import { log } from "./utils/logger.js";
 import { registerHandlers } from "./commands/index.js";
 import { getActiveMeepo, wakeMeepo, transformMeepo } from "./meepo/state.js";
 import { getEffectivePersonaId, getMindspace, setActivePersonaId } from "./meepo/personaState.js";
-import { getGuildDefaultPersonaId, getGuildDmUserId, resolveCampaignSlug } from "./campaign/guildConfig.js";
+import { getGuildDefaultPersonaId, getGuildDmRoleId, getGuildDmUserId, resolveCampaignSlug } from "./campaign/guildConfig.js";
 import { getPersona } from "./personas/index.js";
 import { startAutoSleepChecker } from "./meepo/autoSleep.js";
 import { getActiveSession } from "./sessions/sessions.js";
@@ -47,7 +47,8 @@ import { buildMemoryContext } from "./recall/buildMemoryContext.js";
 import { RECALL_SAFETY, boundedItems, checkAndRecordRecallThrottle } from "./recall/recallSafety.js";
 import { getTranscriptLines } from "./ledger/transcripts.js";
 import { randomUUID } from "node:crypto";
-import { startOverlayServer, overlayEmitPresence } from "./overlay/server.js";
+import { startOverlayServer, overlayEmitPresence, overlayRefreshPresence } from "./overlay/server.js";
+import { clearOverlayUserAliases, setOverlayUserAliases } from "./overlay/userAliases.js";
 import { cfg, printConfigSnapshot } from "./config/env.js";
 import {
   getOrCreateTraceId,
@@ -212,6 +213,32 @@ export function getDiscordClient(): Client {
 
 registerHandlers(client);
 
+async function syncOverlayVoicePresenceSnapshot(reason: string): Promise<void> {
+  const overlayChannelId = cfg.overlay.voiceChannelId;
+  if (!overlayChannelId) return;
+
+  try {
+    const channel = await client.channels.fetch(overlayChannelId);
+    const voiceChannel = channel && "isVoiceBased" in channel && channel.isVoiceBased()
+      ? channel as any
+      : null;
+    if (!voiceChannel?.members) return;
+
+    const presentIds = new Set<string>();
+    for (const member of voiceChannel.members.values()) {
+      presentIds.add(member.id);
+      if (member.id === client.user?.id) {
+        presentIds.add("meepo");
+      }
+    }
+    overlayRefreshPresence(presentIds);
+
+    overlayLog.debug(`Synced overlay voice presence snapshot (${reason})`);
+  } catch (error) {
+    overlayLog.warn(`Overlay voice presence snapshot failed (${reason}): ${String((error as any)?.message ?? error)}`);
+  }
+}
+
 client.once("ready", async () => {
   bootLog.info(`Meepo online as ${client.user?.tag ?? "<unknown>"}`);
   
@@ -266,26 +293,61 @@ client.once("ready", async () => {
   // Start runtime heartbeat writer for dev dashboard
   startHeartbeatKeepalive();
 
+  await syncOverlayVoicePresenceSnapshot("ready");
+
 });
 
-// Track voice channel presence for overlay (who's in voice)
+// Track voice channel presence for overlay (who's in voice).
+//
+// Auto-emits presence for any voice channel join/leave in the bot's guilds.
+// Translates DM user-id → DM role-id when applicable so the dock's DM token
+// (keyed by role) lights up — Discord member IDs never equal a role ID, so
+// without this bridge presence updates miss every DM-role-keyed token.
+//
+// The overlay's tokens are keyed by either:
+//   - PC discord_user_id (matches user-id directly)
+//   - DM role-id (needs the user→role translation done here)
+//   - "meepo" alias (added when the bot itself joins)
 client.on("voiceStateUpdate", (oldState, newState) => {
-  const overlayChannelId = cfg.overlay.voiceChannelId;
-  if (!overlayChannelId) return;
-
   const userId = newState.id;
-  const wasInOverlayChannel = oldState.channelId === overlayChannelId;
-  const isInOverlayChannel = newState.channelId === overlayChannelId;
+  const wasInVoice = !!oldState.channelId;
+  const isInVoice = !!newState.channelId;
+  const channelChanged = oldState.channelId !== newState.channelId;
+  if (!channelChanged) return;
 
-  // User joined the overlay voice channel (from any state)
-  if (isInOverlayChannel && !wasInOverlayChannel) {
+  const guildId = newState.guild?.id ?? oldState.guild?.id ?? null;
+
+  // Resolve the DM role for this guild (per-guild config preferred, env fallback).
+  const dmRoleId = guildId
+    ? (getGuildDmRoleId(guildId) || cfg.discord?.dmRoleId || "")
+    : (cfg.discord?.dmRoleId || "");
+  // Two ways to recognize a DM:
+  //   1) Member has the DM role assigned (canonical Discord ground truth).
+  //   2) Per-guild dm_user_id binding (set via awaken flow / starstory bind).
+  // Either signal lights the DM token.
+  const member = newState.member ?? oldState.member;
+  const hasDmRole = !!(dmRoleId && member?.roles?.cache?.has?.(dmRoleId));
+  const dmUserId = guildId ? getGuildDmUserId(guildId) : null;
+  const isDmUser = hasDmRole || !!(dmUserId && userId === dmUserId);
+
+  // Register per-user alias IDs so the speaking emitter (voice/receiver.ts)
+  // can fan-out to the same tokens this presence step lights up. Without this,
+  // presence works but the speaking animation only fires on the user-id token,
+  // not on role-keyed tokens like DM.
+  const aliases: string[] = [];
+  if (isDmUser && dmRoleId) aliases.push(dmRoleId);
+  if (userId === client.user?.id) aliases.push("meepo");
+
+  if (isInVoice && !wasInVoice) {
     overlayEmitPresence(userId, true);
-    overlayLog.debug(`User ${userId} joined voice channel`);
-  }
-  // User left the overlay voice channel (to any state)
-  else if (!isInOverlayChannel && wasInOverlayChannel) {
+    for (const alias of aliases) overlayEmitPresence(alias, true);
+    if (guildId) setOverlayUserAliases(guildId, userId, aliases);
+    overlayLog.debug(`User ${userId} joined voice (guild=${guildId ?? "?"} dm=${isDmUser} aliases=${aliases.join(",") || "(none)"})`);
+  } else if (!isInVoice && wasInVoice) {
     overlayEmitPresence(userId, false);
-    overlayLog.debug(`User ${userId} left voice channel`);
+    for (const alias of aliases) overlayEmitPresence(alias, false);
+    if (guildId) clearOverlayUserAliases(guildId, userId);
+    overlayLog.debug(`User ${userId} left voice (guild=${guildId ?? "?"} dm=${isDmUser})`);
   }
 });
 

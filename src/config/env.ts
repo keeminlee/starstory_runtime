@@ -1,8 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { BargeInMode, Config, LlmProvider, LogFormat, LogLevel, MeepoMode, SttProvider, TtsProvider } from "./types.js";
+import type { BargeInMode, Config, LlmProvider, LogFormat, LogLevel, MeepoMode, OverlayExtraToken, SttProvider, TtsProvider } from "./types.js";
 import { emitEnvStartupDiagnostics, initializeEnvPolicy } from "./envPolicy.js";
 import { redactConfigSnapshot } from "./redact.js";
+import * as voiceReiPaths from "../voice/voiceReiPaths.js";
 
 const envPolicy = initializeEnvPolicy();
 
@@ -54,6 +55,54 @@ function enumOf<T extends string>(name: string, allowed: readonly T[], def: T): 
   if (!v) return def;
   if ((allowed as readonly string[]).includes(v)) return v as T;
   throw new Error(`Invalid value for ${name}: ${v}. Allowed: ${allowed.join(", ")}`);
+}
+
+function parseOverlayExtraTokens(raw: string | undefined): OverlayExtraToken[] {
+  if (!raw) return [];
+
+  const normalizeToken = (value: unknown, index: number): OverlayExtraToken => {
+    if (!value || typeof value !== "object") {
+      throw new Error(`Invalid OVERLAY_EXTRA_TOKENS entry at index ${index}: expected object`);
+    }
+
+    const entry = value as Record<string, unknown>;
+    const id = typeof entry.id === "string" ? entry.id.trim() : "";
+    const label = typeof entry.label === "string" ? entry.label.trim() : "";
+    const img = typeof entry.img === "string" && entry.img.trim() ? entry.img.trim() : undefined;
+    if (!id || !label) {
+      throw new Error(`Invalid OVERLAY_EXTRA_TOKENS entry at index ${index}: id and label are required`);
+    }
+    return { id, label, ...(img ? { img } : {}) };
+  };
+
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) {
+      throw new Error("expected JSON array");
+    }
+    return parsed.map(normalizeToken);
+  } catch (error) {
+    if (raw.trim().startsWith("[") || raw.trim().startsWith("{")) {
+      throw error;
+    }
+  }
+
+  return raw
+    .split(";")
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part, index) => {
+      const [rawId, rawLabel, rawImg] = part.split("|");
+      const id = rawId?.trim() ?? "";
+      const label = rawLabel?.trim() ?? "";
+      const img = rawImg?.trim();
+      if (!id || !label) {
+        throw new Error(
+          `Invalid OVERLAY_EXTRA_TOKENS entry at index ${index}: use id|label|/static/tokens/name.png`,
+        );
+      }
+      return { id, label, ...(img ? { img } : {}) };
+    });
 }
 
 function resolveDefaultDataRoot(): string {
@@ -176,8 +225,10 @@ export function loadConfig(): Config {
 
     llm: {
       enabled: optBool("LLM_ENABLED", true),
-      provider: enumOf<LlmProvider>("LLM_PROVIDER", ["openai", "anthropic", "google"] as const, "openai"),
+      provider: enumOf<LlmProvider>("LLM_PROVIDER", ["openai", "openai-codex", "anthropic", "google"] as const, "openai"),
       openaiModel: opt("OPENAI_MODEL") ?? opt("LLM_MODEL") ?? "gpt-4o-mini",
+      openaiCodexModel: opt("OPENAI_CODEX_MODEL") ?? "gpt-5.4-mini",
+      openaiCodexAuthFile: opt("OPENAI_CODEX_AUTH_FILE"),
       anthropicModel: opt("ANTHROPIC_MODEL") ?? "claude-haiku-4-5",
       googleModel: opt("GOOGLE_MODEL") ?? "gemini-2.0-flash",
       temperature: optFloat("LLM_TEMPERATURE", 0.3),
@@ -189,6 +240,7 @@ export function loadConfig(): Config {
       port: optInt("OVERLAY_PORT", 7777),
       voiceChannelId: opt("OVERLAY_VOICE_CHANNEL_ID"),
       homeVoiceChannelId: opt("MEEPO_HOME_VOICE_CHANNEL_ID"),
+      extraTokens: parseOverlayExtraTokens(opt("OVERLAY_EXTRA_TOKENS")),
     },
 
     voice: {
@@ -197,6 +249,7 @@ export function loadConfig(): Config {
       endSilenceMs: optInt("VOICE_END_SILENCE_MS", 700),
       replyCooldownMs: optInt("VOICE_REPLY_COOLDOWN_MS", 5000),
       interruptActiveMs: optInt("VOICE_INTERRUPT_ACTIVE_MS", 1000),
+      ignoreBotSpeakers: optBool("VOICE_STT_IGNORE_BOTS", true),
       hushDefault: optBool("VOICE_HUSH_DEFAULT", false),
       bargeInMode: enumOf<BargeInMode>("BARGE_IN_MODE", ["immediate", "micro_confirm"] as const, "immediate"),
       microConfirmMs: optInt("MICRO_CONFIRM_MS", 60),
@@ -222,6 +275,36 @@ export function loadConfig(): Config {
       chunkSizeChars: optInt("TTS_CHUNK_SIZE_CHARS", optInt("TTS_MAX_CHARS_PER_CHUNK", 350)),
       model: opt("TTS_OPENAI_MODEL") ?? "gpt-4o-mini-tts",
       voice: opt("TTS_VOICE") ?? "alloy",
+    },
+
+    // Streamer-Rei (formerly Voice-Rei) runtime surface.
+    // Path/env resolution centralized in src/voice/voiceReiPaths.ts so this
+    // block delegates rather than duplicating the alias-handling logic. New env
+    // vars use the STREAMER_REI_* prefix; legacy VOICE_REI_* aliases still work
+    // and emit a one-time deprecation warning.
+    // Plan: docs/week_7/05_09_2026/PLANS/voice-rei-internal-monologue-bridge/
+    voiceRei: {
+      enabled: voiceReiPaths.isVoiceReiEnvEnabled(),
+      roomDir: voiceReiPaths.resolveStreamerReiDir() ?? "",
+      cardPath: voiceReiPaths.resolveVoiceReiCardPath(),
+      logDir: voiceReiPaths.resolveVoiceReiLogDir(),
+      speakingStateFile: voiceReiPaths.resolveVoiceReiSpeakingStatePath(),
+      innerThoughtsPath: voiceReiPaths.resolveStreamerReiInnerThoughtsPath(),
+      ttsVoice: optAny(["STREAMER_REI_TTS_VOICE", "VOICE_REI_TTS_VOICE"]) ?? "shimmer",
+      ttsProvider: (optAny(["STREAMER_REI_TTS_PROVIDER", "VOICE_REI_TTS_PROVIDER"]) === "elevenlabs" ? "elevenlabs" : "openai") as "openai" | "elevenlabs",
+      elevenlabsVoiceId: optAny(["STREAMER_REI_ELEVENLABS_VOICE_ID", "VOICE_REI_ELEVENLABS_VOICE_ID"]) ?? "",
+      sttPrompt: optAny(["STREAMER_REI_STT_PROMPT", "VOICE_REI_STT_PROMPT"]) ?? "Rei. Hey Rei. Talking to Rei, not Ray. Rei, are you there? Rei?",
+    },
+
+    // ElevenLabs TTS — only consumed by Voice-Rei when voiceRei.ttsProvider === "elevenlabs".
+    elevenlabs: {
+      apiKey: opt("ELEVENLABS_API_KEY") ?? "",
+      // eleven_turbo_v2_5 is the lower-latency model; suitable for voice.
+      modelId: opt("ELEVENLABS_MODEL_ID") ?? "eleven_turbo_v2_5",
+      stability: optFloat("ELEVENLABS_STABILITY", 0.5),
+      similarityBoost: optFloat("ELEVENLABS_SIMILARITY_BOOST", 0.75),
+      style: optFloat("ELEVENLABS_STYLE", 0.0),
+      useSpeakerBoost: optBool("ELEVENLABS_SPEAKER_BOOST", true),
     },
 
     audioFx: {
@@ -318,11 +401,13 @@ export function printConfigSnapshot(cfg: Config): void {
     OVERLAY_PORT: cfg.overlay.port,
     OVERLAY_VOICE_CHANNEL_ID: cfg.overlay.voiceChannelId,
     MEEPO_HOME_VOICE_CHANNEL_ID: cfg.overlay.homeVoiceChannelId,
+    OVERLAY_EXTRA_TOKENS: cfg.overlay.extraTokens.length ? `<${cfg.overlay.extraTokens.length} configured>` : undefined,
     VOICE_CHUNK_SIZE_MS: cfg.voice.chunkSizeMs,
     VOICE_SILENCE_THRESHOLD_DB: cfg.voice.silenceThresholdDb,
     VOICE_END_SILENCE_MS: cfg.voice.endSilenceMs,
     VOICE_REPLY_COOLDOWN_MS: cfg.voice.replyCooldownMs,
     VOICE_INTERRUPT_ACTIVE_MS: cfg.voice.interruptActiveMs,
+    VOICE_STT_IGNORE_BOTS: cfg.voice.ignoreBotSpeakers,
     VOICE_HUSH_DEFAULT: cfg.voice.hushDefault,
     BARGE_IN_MODE: cfg.voice.bargeInMode,
     MICRO_CONFIRM_MS: cfg.voice.microConfirmMs,

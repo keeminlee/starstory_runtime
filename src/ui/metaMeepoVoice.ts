@@ -97,14 +97,6 @@ function shortHash(hash: string, keep = 8): string {
   return `${h.slice(0, keep)}…`;
 }
 
-function sassyNudge(lines: string[], enabled = true): string[] {
-  if (!enabled) return lines;
-  // A light, consistent micro-sass, not clown energy.
-  return lines.map((l) =>
-    l.replace(/Fix hints: none/i, "Fix hints: none. I’m almost suspicious.")
-  );
-}
-
 export const metaMeepoVoice = {
   wake: {
     blockedDueToSetup(setupSummaryLines: string[]): string {

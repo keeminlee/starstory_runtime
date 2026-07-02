@@ -5,6 +5,7 @@ import { log } from "../utils/logger.js";
 import { MeepoError } from "../errors/meepoError.js";
 import { chatWithAnthropic } from "./anthropic.js";
 import { chatWithGoogle } from "./google.js";
+import { chatWithOpenAICodex } from "./codex.js";
 
 const llmLog = log.withScope("llm", {
   requireGuildContext: true,
@@ -94,6 +95,17 @@ export async function chat(opts: {
         content = response.choices[0]?.message?.content?.trim();
         break;
       }
+
+      case "openai-codex":
+        content = await chatWithOpenAICodex({
+          systemPrompt: opts.systemPrompt,
+          userMessage: opts.userMessage,
+          model,
+          temperature,
+          maxTokens,
+          responseFormat: opts.responseFormat,
+        });
+        break;
 
       case "anthropic":
         content = await chatWithAnthropic({

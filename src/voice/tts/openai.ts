@@ -16,7 +16,7 @@
 
 import { getOpenAIClient } from "../../llm/client.js";
 import { log } from "../../utils/logger.js";
-import { TtsProvider } from "./provider.js";
+import { TtsProvider, TtsSynthesizeOptions } from "./provider.js";
 import { cfg } from "../../config/env.js";
 import { MeepoError } from "../../errors/meepoError.js";
 
@@ -66,10 +66,12 @@ export class OpenAiTtsProvider implements TtsProvider {
     return chunks;
   }
 
-  async synthesize(text: string): Promise<Buffer> {
+  async synthesize(text: string, opts?: TtsSynthesizeOptions): Promise<Buffer> {
     if (!text || text.trim() === "") {
       return Buffer.alloc(0);
     }
+
+    const effectiveVoice = opts?.voice && opts.voice.trim().length > 0 ? opts.voice : this.voice;
 
     try {
       const client = getOpenAIClient();
@@ -77,7 +79,7 @@ export class OpenAiTtsProvider implements TtsProvider {
 
       if (cfg.voice.debug) {
         ttsLog.debug(
-          `Synthesizing ${chunks.length} chunk(s), total chars=${text.length}`
+          `Synthesizing ${chunks.length} chunk(s), total chars=${text.length}, voice=${effectiveVoice}`
         );
       }
 
@@ -89,7 +91,7 @@ export class OpenAiTtsProvider implements TtsProvider {
         // Official pattern from OpenAI docs
         const response = await client.audio.speech.create({
           model: this.model,
-          voice: this.voice as any, // voice is string union type but cast for safety
+          voice: effectiveVoice as any, // voice is string union type but cast for safety
           input: chunk,
         });
 
@@ -123,7 +125,7 @@ export class OpenAiTtsProvider implements TtsProvider {
         cause: err,
         metadata: {
           model: this.model,
-          voice: this.voice,
+          voice: effectiveVoice,
         },
       });
     }

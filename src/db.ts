@@ -86,6 +86,21 @@ function getSchemaSql(): string {
   return schemaSqlCache;
 }
 
+function hasUniqueIndexOnColumns(db: Database.Database, tableName: string, columns: string[]): boolean {
+  const indexes = db.pragma(`index_list(${tableName})`) as Array<{ name: string; unique: number }>;
+  return indexes.some((index) => {
+    if (!index.unique) return false;
+    const indexColumns = getIndexColumns(db, index.name);
+    return indexColumns.length === columns.length && indexColumns.every((column, i) => column === columns[i]);
+  });
+}
+
+function getIndexColumns(db: Database.Database, indexName: string): string[] {
+  return (db.pragma(`index_info(${indexName})`) as Array<{ seqno: number; name: string }>)
+    .sort((a, b) => a.seqno - b.seqno)
+    .map((column) => column.name);
+}
+
 function applySchemaCompat(db: Database.Database, schemaSql: string): void {
   const indexStatementRegex = /CREATE\s+(?:UNIQUE\s+)?INDEX[\s\S]*?;/gi;
   const indexStatements = schemaSql.match(indexStatementRegex) ?? [];
@@ -874,7 +889,7 @@ function applyMigrations(db: Database.Database) {
         file_path TEXT,
         size_bytes INTEGER,
 
-        UNIQUE(session_id, artifact_type)
+        UNIQUE(session_id, artifact_type, strategy)
       );
 
       CREATE INDEX idx_session_artifacts_session
@@ -884,21 +899,6 @@ function applyMigrations(db: Database.Database) {
       ON session_artifacts(artifact_type);
     `);
   } else {
-    const hasLegacyUniqueWithStrategy = Boolean(
-      db
-        .prepare(
-          `
-          SELECT name
-          FROM sqlite_master
-          WHERE type = 'index'
-            AND tbl_name = 'session_artifacts'
-            AND sql LIKE '%UNIQUE%session_id, artifact_type, strategy)%'
-          LIMIT 1
-          `
-        )
-        .get()
-    );
-
     const hasLegacyRecapRows = Boolean(
       db
         .prepare(
@@ -912,8 +912,14 @@ function applyMigrations(db: Database.Database) {
         .get()
     );
 
-    if (hasLegacyUniqueWithStrategy || hasLegacyRecapRows) {
-      console.log("Migrating: Rebuilding session_artifacts for single-final recap semantics");
+    const hasStrategyScopedUnique = hasUniqueIndexOnColumns(db, "session_artifacts", [
+      "session_id",
+      "artifact_type",
+      "strategy",
+    ]);
+
+    if (!hasStrategyScopedUnique || hasLegacyRecapRows) {
+      console.log("Migrating: Rebuilding session_artifacts for strategy-scoped artifact uniqueness");
       db.exec(`
         CREATE TABLE session_artifacts_new (
           id TEXT PRIMARY KEY,
@@ -928,7 +934,7 @@ function applyMigrations(db: Database.Database) {
           content_text TEXT,
           file_path TEXT,
           size_bytes INTEGER,
-          UNIQUE(session_id, artifact_type)
+          UNIQUE(session_id, artifact_type, strategy)
         );
 
         WITH normalized AS (
@@ -954,7 +960,7 @@ function applyMigrations(db: Database.Database) {
           SELECT
             *,
             ROW_NUMBER() OVER (
-              PARTITION BY session_id, artifact_type
+              PARTITION BY session_id, artifact_type, strategy
               ORDER BY created_at_ms DESC, id DESC
             ) AS row_num
           FROM normalized
@@ -1032,9 +1038,28 @@ function applyMigrations(db: Database.Database) {
       db.exec("ALTER TABLE session_artifacts ADD COLUMN size_bytes INTEGER;");
     }
 
+    const namedUniqueIndex = db
+      .prepare(
+        `
+        SELECT name
+        FROM sqlite_master
+        WHERE type = 'index'
+          AND tbl_name = 'session_artifacts'
+          AND name = 'idx_session_artifacts_unique'
+        LIMIT 1
+        `
+      )
+      .get() as { name: string } | undefined;
+    if (
+      namedUniqueIndex &&
+      getIndexColumns(db, namedUniqueIndex.name).join("\0") !== ["session_id", "artifact_type", "strategy"].join("\0")
+    ) {
+      db.exec("DROP INDEX idx_session_artifacts_unique;");
+    }
+
     db.exec(`
       CREATE UNIQUE INDEX IF NOT EXISTS idx_session_artifacts_unique
-      ON session_artifacts(session_id, artifact_type);
+      ON session_artifacts(session_id, artifact_type, strategy);
       CREATE INDEX IF NOT EXISTS idx_session_artifacts_session
       ON session_artifacts(session_id);
       CREATE INDEX IF NOT EXISTS idx_session_artifacts_type
@@ -1685,7 +1710,7 @@ function applyMigrations(db: Database.Database) {
         message_id TEXT,
         speaker_id TEXT,
         speaker_name TEXT,
-        role TEXT CHECK(role IN ('player','meepo','system')) NOT NULL,
+        role TEXT CHECK(role IN ('player','meepo','system','voice_rei')) NOT NULL,
         content_raw TEXT NOT NULL,
         content_norm TEXT,
         ts_ms INTEGER NOT NULL,
@@ -1696,6 +1721,45 @@ function applyMigrations(db: Database.Database) {
       CREATE INDEX idx_meepo_convo_log_channel ON meepo_convo_log(channel_id, ts_ms);
       CREATE UNIQUE INDEX idx_meepo_convo_log_message ON meepo_convo_log(message_id) WHERE message_id IS NOT NULL;
     `);
+  } else {
+    // Migration: extend role CHECK constraint to allow 'voice_rei'.
+    // SQLite cannot ALTER a CHECK constraint in place; rebuild the table when
+    // the existing CHECK does not already include voice_rei.
+    // Plan: docs/week_6/05_02_2026/PLANS/voice-rei-meepo-bridge/
+    const convoLogSchemaRow = db
+      .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'meepo_convo_log'")
+      .get() as { sql: string | null } | undefined;
+    const convoLogSchemaSql = convoLogSchemaRow?.sql ?? "";
+    if (convoLogSchemaSql && !/voice_rei/.test(convoLogSchemaSql)) {
+      console.log("Migrating: extending meepo_convo_log.role CHECK to include 'voice_rei'");
+      db.exec(`
+        BEGIN;
+        CREATE TABLE meepo_convo_log__new (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          session_id TEXT NOT NULL,
+          channel_id TEXT NOT NULL,
+          message_id TEXT,
+          speaker_id TEXT,
+          speaker_name TEXT,
+          role TEXT CHECK(role IN ('player','meepo','system','voice_rei')) NOT NULL,
+          content_raw TEXT NOT NULL,
+          content_norm TEXT,
+          ts_ms INTEGER NOT NULL,
+          FOREIGN KEY(session_id) REFERENCES sessions(session_id) ON DELETE CASCADE
+        );
+        INSERT INTO meepo_convo_log__new
+          (id, session_id, channel_id, message_id, speaker_id, speaker_name, role, content_raw, content_norm, ts_ms)
+        SELECT
+          id, session_id, channel_id, message_id, speaker_id, speaker_name, role, content_raw, content_norm, ts_ms
+        FROM meepo_convo_log;
+        DROP TABLE meepo_convo_log;
+        ALTER TABLE meepo_convo_log__new RENAME TO meepo_convo_log;
+        CREATE INDEX idx_meepo_convo_log_session ON meepo_convo_log(session_id, ts_ms);
+        CREATE INDEX idx_meepo_convo_log_channel ON meepo_convo_log(channel_id, ts_ms);
+        CREATE UNIQUE INDEX idx_meepo_convo_log_message ON meepo_convo_log(message_id) WHERE message_id IS NOT NULL;
+        COMMIT;
+      `);
+    }
   }
 
   // Migration: Create meepo_convo_candidate table (Layer 0 - Conversation Memory)

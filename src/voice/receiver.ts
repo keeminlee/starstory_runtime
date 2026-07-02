@@ -26,6 +26,7 @@ import { join } from "node:path";
 import { pcmToWav } from "./stt/wav.js";
 import { log } from "../utils/logger.js";
 import { overlayEmitSpeaking } from "../overlay/server.js";
+import { getOverlayUserAliases } from "../overlay/userAliases.js";
 import { cfg } from "../config/env.js";
 import { voicePlaybackController } from "./voicePlaybackController.js";
 import { MeepoError } from "../errors/meepoError.js";
@@ -117,6 +118,9 @@ const guildSttChain = new Map<string, Promise<void>>();
 // Track overlay speaking state per user
 // Maps guildId -> userId -> { idleTimer: NodeJS.Timeout | null, hasEmittedTrue: boolean }
 const overlayUserState = new Map<string, Map<string, { idleTimer: NodeJS.Timeout | null; hasEmittedTrue: boolean }>>();
+
+// Bot speakers are shown on the overlay but skipped by STT by default to avoid bot-to-bot loops.
+const overlayBotSpeakerPassthrough = new Map<string, Set<string>>();
 
 // Track per guild listener so stopReceiver can detach cleanly
 type ReceiverHandlers = {
@@ -335,11 +339,21 @@ function updateOverlaySpeakingActivity(guildId: string, userId: string) {
   const guildState = overlayUserState.get(guildId)!;
   let userState = guildState.get(userId);
 
+  // Fan-out helper: emit speaking for the user-id AND any registered aliases
+  // (e.g. DM role-id). Aliases are registered by bot.ts voiceStateUpdate when
+  // the user joins voice, so the dock's role-keyed tokens also animate.
+  const emitAll = (speaking: boolean) => {
+    overlayEmitSpeaking(userId, speaking);
+    for (const alias of getOverlayUserAliases(guildId, userId)) {
+      overlayEmitSpeaking(alias, speaking);
+    }
+  };
+
   if (!userState) {
     // First packet: emit speaking=true
     userState = { idleTimer: null, hasEmittedTrue: false };
     guildState.set(userId, userState);
-    overlayEmitSpeaking(userId, true);
+    emitAll(true);
     userState.hasEmittedTrue = true;
   }
 
@@ -350,7 +364,7 @@ function updateOverlaySpeakingActivity(guildId: string, userId: string) {
 
   // Set new idle timer: after AUDIO_SILENCE_THRESHOLD_MS with no packets, emit speaking=false
   userState.idleTimer = setTimeout(() => {
-    overlayEmitSpeaking(userId, false);
+    emitAll(false);
     guildState.delete(userId);
   }, AUDIO_SILENCE_THRESHOLD_MS);
 }
@@ -367,9 +381,13 @@ function clearOverlaySpeakingState(guildId: string, userId: string) {
     if (userState.idleTimer) {
       clearTimeout(userState.idleTimer);
     }
-    // Emit false immediately (finalize is called, so audio is definitely done)
+    // Emit false immediately (finalize is called, so audio is definitely done).
+    // Fan-out to user-id + any registered aliases so role-keyed tokens stop too.
     if (userState.hasEmittedTrue) {
       overlayEmitSpeaking(userId, false);
+      for (const alias of getOverlayUserAliases(guildId, userId)) {
+        overlayEmitSpeaking(alias, false);
+      }
     }
   }
   guildState.delete(userId);
@@ -598,6 +616,30 @@ export async function processTranscribedVoiceText(opts: {
 
     const boundChannelId = meepo.channel_id;
     const personaId = getEffectivePersonaId(guildId);
+
+    // Voice-Rei opens the gate: every transcribed utterance triggers a voice
+    // reply (no wakeword required). Voice-Rei is gated upstream by lab mode +
+    // VOICE_REI_ENABLED + persona-set, so by the time we get here Keemin is
+    // intentionally on a private Rei surface — wakeword friction would only
+    // degrade her conversational latency.
+    if (personaId === "voice_rei") {
+      voiceLog.debug(`🎯 VOICE GATE: voice_rei active → always voice reply (Tier S)`);
+      respondToVoiceUtterance({
+        guildId,
+        channelId,
+        speakerId: userId,
+        speakerName: displayName,
+        utterance: contentNorm,
+        textChannelId: boundChannelId,
+        replyViaTextOnly: false,
+        tier: "S",
+        trigger: "voice_rei_always",
+      }).catch((err) => {
+        voiceLog.error(`VoiceReply unhandled error:`, { err });
+      });
+      return clipGate;
+    }
+
     const hasMeepo = hasMeepoInLine(contentNorm, personaId);
 
     if (isLatchAnchor(contentNorm, personaId)) {
@@ -744,15 +786,29 @@ export function startReceiver(guildId: string): ReceiverStartResult {
     // Fetch fresh member data for display name
     let displayName = `User_${userId.slice(0, 8)}`;
     let username: string | null = null;
+    let isBotUser = false;
     try {
       if (state.guild) {
         const member = await state.guild.members.fetch(userId);
         username = member.user?.username ?? null;
         displayName = member.displayName ?? member.user?.username ?? displayName;
+        isBotUser = Boolean(member.user?.bot);
       }
     } catch (err: any) {
       voiceLog.debug(`Could not fetch member display name for ${userId}:`, { error: err.message });
       // displayName stays as fallback
+    }
+
+    if (isBotUser && cfg.voice.ignoreBotSpeakers) {
+      let guildBotSpeakers = overlayBotSpeakerPassthrough.get(guildId);
+      if (!guildBotSpeakers) {
+        guildBotSpeakers = new Set<string>();
+        overlayBotSpeakerPassthrough.set(guildId, guildBotSpeakers);
+      }
+      guildBotSpeakers.add(userId);
+      overlayEmitSpeaking(userId, true, { reason: "bot_passthrough" });
+      voiceLog.debug(`Bot speaker passthrough: ${displayName} (${userId}), STT skipped`);
+      return;
     }
 
     const startedAt = Date.now();
@@ -949,7 +1005,16 @@ export function startReceiver(guildId: string): ReceiverStartResult {
 
   // Speaking "end" event is not needed - we finalize on stream end
   const onEnd = (userId: string) => {
-    // No-op: stream lifecycle handles cleanup
+    const guildBotSpeakers = overlayBotSpeakerPassthrough.get(guildId);
+    if (!guildBotSpeakers?.has(userId)) {
+      return;
+    }
+
+    guildBotSpeakers.delete(userId);
+    if (guildBotSpeakers.size === 0) {
+      overlayBotSpeakerPassthrough.delete(guildId);
+    }
+    overlayEmitSpeaking(userId, false, { immediate: true, reason: "bot_passthrough_end" });
   };
 
   try {
@@ -1042,6 +1107,14 @@ export function stopReceiver(guildId: string): void {
       overlayEmitSpeaking(userId, false);
     });
     overlayUserState.delete(guildId);
+  }
+
+  const guildBotSpeakers = overlayBotSpeakerPassthrough.get(guildId);
+  if (guildBotSpeakers) {
+    guildBotSpeakers.forEach((userId) => {
+      overlayEmitSpeaking(userId, false, { immediate: true, reason: "receiver_stop" });
+    });
+    overlayBotSpeakerPassthrough.delete(guildId);
   }
 }
 

@@ -211,7 +211,7 @@ CREATE TABLE IF NOT EXISTS session_artifacts (
   file_path TEXT,
   size_bytes INTEGER,
 
-  UNIQUE(session_id, artifact_type)
+  UNIQUE(session_id, artifact_type, strategy)
 );
 
 CREATE INDEX IF NOT EXISTS idx_session_artifacts_session

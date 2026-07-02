@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import path from "node:path";
+import os from "node:os";
 import { getGuildLlmProvider, getGuildSttProvider } from "../campaign/guildConfig.js";
 import { cfg } from "./env.js";
 import { hasEnv } from "./rawEnv.js";
@@ -51,6 +54,8 @@ export function getRequiredCredentialEnvKeyForLlmProvider(provider: LlmProvider)
   switch (provider) {
     case "openai":
       return "OPENAI_API_KEY";
+    case "openai-codex":
+      return "~/.codex/auth.json (run `codex login`)";
     case "anthropic":
       return "ANTHROPIC_API_KEY";
     case "google":
@@ -64,6 +69,8 @@ export function isLlmProviderConfigured(provider: LlmProvider): boolean {
   switch (provider) {
     case "openai":
       return hasEnv("OPENAI_API_KEY");
+    case "openai-codex":
+      return hasCodexAuthFile();
     case "anthropic":
       return hasEnv("ANTHROPIC_API_KEY");
     case "google":
@@ -77,11 +84,29 @@ export function resolveDefaultLlmModel(provider: LlmProvider): string {
   switch (provider) {
     case "openai":
       return cfg.llm.openaiModel;
+    case "openai-codex":
+      return cfg.llm.openaiCodexModel;
     case "anthropic":
       return cfg.llm.anthropicModel;
     case "google":
       return cfg.llm.googleModel;
     default:
       return cfg.llm.openaiModel;
+  }
+}
+
+export function resolveCodexAuthFilePath(): string {
+  const explicit = cfg.llm.openaiCodexAuthFile?.trim();
+  if (explicit && explicit.length > 0) {
+    return explicit;
+  }
+  return path.join(os.homedir(), ".codex", "auth.json");
+}
+
+function hasCodexAuthFile(): boolean {
+  try {
+    return fs.existsSync(resolveCodexAuthFilePath());
+  } catch {
+    return false;
   }
 }

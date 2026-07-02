@@ -31,7 +31,7 @@ export interface ConvoTurn {
   message_id: string | null;
   speaker_id: string | null;
   speaker_name: string | null;
-  role: "player" | "meepo" | "system";
+  role: "player" | "meepo" | "system" | "voice_rei";
   content_raw: string;
   content_norm: string | null;
   ts_ms: number;
@@ -56,7 +56,7 @@ export interface LogTurnOptions {
   message_id?: string | null;
   speaker_id?: string | null;
   speaker_name?: string | null;
-  role: "player" | "meepo" | "system";
+  role: "player" | "meepo" | "system" | "voice_rei";
   content_raw: string;
   content_norm?: string | null;
   ts_ms?: number;

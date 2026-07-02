@@ -14,6 +14,12 @@ export function shouldInjectIdentityContext(args: {
     return false;
   }
 
+  // voice_rei is a meta-scoped persona that supplies its own identity via the rei-card.
+  // Suppress DM identity injection so DM_DISPLAY_NAME_KEY does not leak into Voice-Rei prompts.
+  if (args.personaId === "voice_rei") {
+    return false;
+  }
+
   if (args.isMetaPrompt || args.personaId === "meta_meepo") {
     return true;
   }

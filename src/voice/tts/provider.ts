@@ -11,13 +11,51 @@
  * Will confirm actual OpenAI endpoint behavior in Task 4.2.
  */
 
+export interface TtsSynthesizeOptions {
+  /**
+   * Per-call voice override. When omitted the provider uses its configured default.
+   * Used by Voice-Rei to swap to a warmer voice without mutating global config.
+   */
+  voice?: string;
+}
+
+/**
+ * Per-character timing emitted by `synthesizeWithTimestamps`.
+ * Times are in MILLISECONDS from audio start (the underlying ElevenLabs API
+ * returns seconds; the provider is responsible for the unit conversion).
+ *
+ * Used by Tier 2 lipsync (voice-rei-lipsync-amplitude-and-viseme Phase 3).
+ */
+export interface TtsCharacterAlignment {
+  char: string;
+  startMs: number;
+  endMs: number;
+}
+
+export interface TtsSynthesizeWithTimestampsResult {
+  audio: Buffer;
+  alignment: TtsCharacterAlignment[];
+}
+
 export interface TtsProvider {
   /**
    * Synthesize text to audio.
    * @param text Text to speak
+   * @param opts Per-call options (e.g. voice override for Voice-Rei)
    * @returns Audio buffer (WAV, PCM, or MP3 depending on provider)
    */
-  synthesize(text: string): Promise<Buffer>;
+  synthesize(text: string, opts?: TtsSynthesizeOptions): Promise<Buffer>;
+
+  /**
+   * Optional: synthesize text and return per-character alignment alongside
+   * audio. Used by Tier 2 viseme lipsync. Providers that don't expose
+   * alignment (OpenAI TTS today) MAY omit this method; callers must
+   * duck-type with `typeof provider.synthesizeWithTimestamps === 'function'`.
+   */
+  synthesizeWithTimestamps?(
+    text: string,
+    opts?: TtsSynthesizeOptions
+  ): Promise<TtsSynthesizeWithTimestampsResult>;
 }
 
 import { cfg } from "../../config/env.js";
